@@ -4,16 +4,39 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { ArtifactCard, Masonry, PersonAvatar, SectionHeading } from "@/components/gallery-bits"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useSession } from "@/components/session"
-import { creatorRanks, relativeDate } from "@/lib/gallery"
-import { artifacts, categoryName, personByHandle } from "@/mock-data"
+import { relativeDate } from "@/lib/gallery"
+import { useQuery } from "convex/react"
+import { api } from "../../convex/_generated/api"
+
+const LINK_LABELS = [
+  ["github", "GitHub"],
+  ["x", "X"],
+  ["site", "Site"],
+] as const
 
 export default function Profile() {
   const { handle = "" } = useParams()
   const { me } = useSession()
-  const person = personByHandle(handle)
+  const person = useQuery(api.profiles.getByHandle, { handle })
+  const mine = useQuery(api.artifacts.listByCreator, { handle })
 
-  if (!person) {
+  if (person === undefined) {
+    return (
+      <div className="mx-auto max-w-[1400px] space-y-12">
+        <div className="flex items-center gap-6">
+          <Skeleton className="size-24 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-9 w-56" />
+            <Skeleton className="h-4 w-40" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (person === null) {
     return (
       <Empty className="min-h-[60vh] border">
         <EmptyHeader>
@@ -24,8 +47,9 @@ export default function Profile() {
   }
 
   const isMe = me === person.handle
-  const mine = artifacts.filter((a) => a.creator === person.handle && (a.status === "live" || isMe))
-  const { overall, best } = creatorRanks(person.handle)
+  const links = LINK_LABELS.flatMap(([key, label]) => (person.links[key] ? [{ label, url: person.links[key] }] : []))
+  // Creators-board rank arrives with the boards (Phase 5); until then, unranked.
+  const overall: number | null = null
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-12">
@@ -35,11 +59,11 @@ export default function Profile() {
           <div className="space-y-2">
             <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{person.name}</h1>
             <p className="font-mono text-xs text-muted-foreground">
-              @{person.handle} · joined {relativeDate(person.joined)}
+              @{person.handle} · joined {relativeDate(person.joinedAt)}
             </p>
             <p className="max-w-md text-muted-foreground">{person.bio}</p>
             <div className="flex flex-wrap gap-2 pt-1">
-              {person.links.map((l) => (
+              {links.map((l) => (
                 <Button key={l.label} variant="outline" size="sm" className="rounded-full" asChild>
                   <a href={l.url} target="_blank" rel="noreferrer">
                     {l.label} <ExternalLinkIcon />
@@ -57,18 +81,14 @@ export default function Profile() {
             <p className="text-6xl font-semibold tracking-tight tabular-nums">{overall ? `#${overall}` : "—"}</p>
             <p className="font-mono text-xs text-muted-foreground">overall</p>
           </div>
-          {best && (
-            <div>
-              <p className="font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">Strongest in</p>
-              <p className="text-6xl font-semibold tracking-tight text-glow tabular-nums">#{best.rank}</p>
-              <p className="font-mono text-xs text-muted-foreground">{categoryName(best.category)}</p>
-            </div>
-          )}
         </div>
       </section>
 
       <section className="space-y-6">
-        <SectionHeading index="01" title={`${mine.length} artifact${mine.length === 1 ? "" : "s"}`}>
+        <SectionHeading
+          index="01"
+          title={mine === undefined ? "Artifacts" : `${mine.length} artifact${mine.length === 1 ? "" : "s"}`}
+        >
           {isMe && (
             <Button className="rounded-full" asChild>
               <Link to="/submit">
@@ -77,7 +97,13 @@ export default function Profile() {
             </Button>
           )}
         </SectionHeading>
-        {mine.length === 0 ? (
+        {mine === undefined ? (
+          <Masonry>
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="aspect-[4/5] rounded-3xl" />
+            ))}
+          </Masonry>
+        ) : mine.length === 0 ? (
           <Empty className="border">
             <EmptyHeader>
               <EmptyTitle>Nothing on the wall yet.</EmptyTitle>
@@ -96,7 +122,7 @@ export default function Profile() {
         ) : (
           <Masonry>
             {mine.map((a) => (
-              <ArtifactCard key={a.id} artifact={a} />
+              <ArtifactCard key={a._id} artifact={a} />
             ))}
           </Masonry>
         )}

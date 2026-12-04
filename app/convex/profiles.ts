@@ -51,6 +51,45 @@ export const me = query({
   },
 })
 
+/** Public: a person's profile by handle. Public fields only (never email or auth ids). */
+export const getByHandle = query({
+  args: { handle: v.string() },
+  returns: v.union(
+    v.object({
+      _id: v.id("profiles"),
+      handle: v.string(),
+      name: v.string(),
+      avatarUrl: v.union(v.string(), v.null()),
+      hue: v.number(),
+      bio: v.string(),
+      links,
+      role,
+      status: profileStatus,
+      joinedAt: v.number(),
+    }),
+    v.null()
+  ),
+  handler: async (ctx, { handle }) => {
+    const p = await ctx.db
+      .query("profiles")
+      .withIndex("by_handle", (q) => q.eq("handle", handle))
+      .unique()
+    if (!p) return null
+    return {
+      _id: p._id,
+      handle: p.handle,
+      name: p.name,
+      avatarUrl: p.avatarUrl ?? null,
+      hue: p.hue,
+      bio: p.bio,
+      links: p.links,
+      role: p.role,
+      status: p.status,
+      joinedAt: p._creationTime,
+    }
+  },
+})
+
 type WorkosUser = {
   email: string | null
   emailVerified: boolean

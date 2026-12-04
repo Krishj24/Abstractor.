@@ -2,17 +2,16 @@ import { archiveTone } from "@/lib/archive-palette"
 import { Link } from "react-router-dom"
 import { ArrowDownIcon, ArrowUpIcon, MinusIcon } from "lucide-react"
 import { AnimatedShinyText } from "@/components/ui/animated-shiny-text"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { SaveButton } from "@/components/SaveButton"
 import { cn } from "@/lib/utils"
 import { type FeedSlot, relativeDate } from "@/lib/gallery"
+import { type ArtifactLike, toArtifactView } from "@/lib/artifact-view"
 import {
-  type Artifact,
   type FeedNote,
-  type Person,
   artifactById,
   artifacts,
   categoryName,
@@ -67,13 +66,13 @@ export function Headline({ light, bold, className }: { light: string; bold: stri
 }
 
 /** Museum wall label: title, then a mono line of category / maker / date. */
-export function WallLabel({ artifact, className }: { artifact: Artifact; className?: string }) {
-  const creator = personByHandle(artifact.creator)
+export function WallLabel({ artifact, className }: { artifact: ArtifactLike; className?: string }) {
+  const a = toArtifactView(artifact)
   return (
     <div className={cn("space-y-1", className)}>
-      <p className="leading-tight font-medium">{artifact.title}</p>
+      <p className="leading-tight font-medium">{a.title}</p>
       <p className="font-mono text-[0.7rem] leading-snug tracking-wide text-muted-foreground uppercase">
-        {categoryName(artifact.category)} — {creator?.name ?? artifact.creator} — {relativeDate(artifact.postedAt)}
+        {a.categoryName} — {a.creatorName} — {relativeDate(a.postedAt)}
       </p>
     </div>
   )
@@ -92,14 +91,15 @@ export function ArtifactCard({
   to,
   showSlot = false,
 }: {
-  artifact: Artifact
+  artifact: ArtifactLike
   slot?: FeedSlot
   to?: string
   showSlot?: boolean
 }) {
+  const view = toArtifactView(artifact)
   return (
     <div className="group relative">
-      <Link to={to ?? `/a/${artifact.id}`} className="block">
+      <Link to={to ?? `/a/${view.id}`} className="block">
         <Card className="gap-0 overflow-hidden border-0 bg-transparent py-0 shadow-none ring-0">
           <div className="relative overflow-hidden rounded-3xl">
             <ArtifactCover
@@ -114,7 +114,7 @@ export function ArtifactCard({
                 {slotLabel[slot]}
               </Badge>
             )}
-            {artifact.status === "hidden" && (
+            {view.status === "hidden" && (
               <Badge variant="destructive" className="absolute top-3 left-3">
                 Hidden
               </Badge>
@@ -125,9 +125,9 @@ export function ArtifactCard({
           </CardContent>
         </Card>
       </Link>
-      {artifact.status === "live" && (
+      {view.status === "live" && (
         <SaveButton
-          artifact={artifact}
+          artifact={view}
           variant="icon"
           className="absolute top-3 right-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
         />
@@ -147,7 +147,7 @@ export function CoverStrip({
   to,
   className,
 }: {
-  covers: Artifact[]
+  covers: ArtifactLike[]
   title: string
   meta: string
   to: string
@@ -159,7 +159,7 @@ export function CoverStrip({
       <div className="grid aspect-[2.4/1] grid-cols-3 gap-0.5 overflow-hidden rounded-3xl bg-muted">
         {three.map((a) => (
           <ArtifactCover
-            key={a.id}
+            key={toArtifactView(a).id}
             artifact={a}
             aspect="fill"
             showMonogram={false}
@@ -237,9 +237,13 @@ export function Masonry({ children }: { children: React.ReactNode }) {
   )
 }
 
-export function PersonAvatar({ person, className }: { person: Person; className?: string }) {
+/** Anyone with a name and an avatar tint: a mock Person or a Convex profile. */
+type AvatarPerson = { name: string; hue: number; avatarUrl?: string | null }
+
+export function PersonAvatar({ person, className }: { person: AvatarPerson; className?: string }) {
   return (
     <Avatar className={className}>
+      {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" />}
       <AvatarFallback
         className="font-mono text-xs"
         style={{ background: `linear-gradient(135deg, ${archiveTone(person.hue).mid}, ${archiveTone(person.hue + 40).deep})` }}

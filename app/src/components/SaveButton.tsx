@@ -15,7 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils"
 import { folderClass } from "@/components/Folder"
 import { useSession } from "@/components/session"
-import { type Artifact, myFolders } from "@/mock-data"
+import { myFolders } from "@/mock-data"
 
 /** Save an artifact into one or more of your folders. */
 export function SaveButton({
@@ -23,7 +23,7 @@ export function SaveButton({
   variant = "pill",
   className,
 }: {
-  artifact: Artifact
+  artifact: { id: string; title: string }
   variant?: "pill" | "icon"
   className?: string
 }) {

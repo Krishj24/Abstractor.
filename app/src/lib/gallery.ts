@@ -19,8 +19,9 @@ const DAY = 86_400_000
 export const daysAgo = (iso: string) =>
   Math.round((Date.parse(TODAY) - Date.parse(iso)) / DAY)
 
-export function relativeDate(iso: string) {
-  const d = daysAgo(iso)
+/** "3 days ago" for a mock ISO day (relative to TODAY) or a real ms timestamp (relative to now). */
+export function relativeDate(iso: string | number) {
+  const d = typeof iso === "number" ? Math.floor((Date.now() - iso) / DAY) : daysAgo(iso)
   if (d <= 0) return "today"
   if (d === 1) return "yesterday"
   if (d < 7) return `${d} days ago`

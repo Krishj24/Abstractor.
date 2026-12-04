@@ -1,51 +1,191 @@
 import * as React from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { Link, useNavigate, useParams } from "react-router-dom"
 import confetti from "canvas-confetti"
 import { toast } from "sonner"
+import { useAction, useMutation, useQuery } from "convex/react"
 import { CheckCircle2Icon, ExternalLinkIcon, ImageIcon, LoaderIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { WallLabel } from "@/components/gallery-bits"
-import { type Artifact, type CategoryId, artifactById, categories, CURRENT_USER_HANDLE, TODAY } from "@/mock-data"
+import { useSession } from "@/components/session"
+import { type ArtifactCardData, aspectFor, randomCover } from "@/lib/artifact-view"
+import { run, toastError } from "@/lib/errors"
+import { api } from "../../convex/_generated/api"
+import type { Id } from "../../convex/_generated/dataModel"
 
 type Check = "idle" | "checking" | "embeds" | "blocked"
 
+const TITLE_MAX = 40
+const PITCH_MAX = 140
+const COVER_MAX_BYTES = 5 * 1024 * 1024
+
+/** /submit (new) and /a/:id/edit (creator only). */
 export default function Submit() {
   const { id } = useParams()
-  const editing = id ? artifactById(id) : undefined
+  const { isLoading, viewer, signIn } = useSession()
+  const editing = useQuery(api.artifacts.get, id ? { id } : "skip")
+
+  if (isLoading || (id && editing === undefined)) {
+    return (
+      <div className="mx-auto grid max-w-5xl gap-12 md:grid-cols-[1fr_300px]">
+        <div className="space-y-6">
+          <Skeleton className="h-10 w-2/3" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+        <Skeleton className="aspect-[4/5] rounded-2xl" />
+      </div>
+    )
+  }
+  if (!viewer) {
+    return (
+      <Empty className="min-h-[60vh] border">
+        <EmptyHeader>
+          <EmptyTitle>Sign in to post an artifact.</EmptyTitle>
+          <EmptyDescription>Browsing is open to everyone; posting needs an account.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button className="rounded-full" onClick={signIn}>
+            Sign in
+          </Button>
+        </EmptyContent>
+      </Empty>
+    )
+  }
+  if (id && (!editing || !editing.canEdit)) {
+    return (
+      <Empty className="min-h-[60vh] border">
+        <EmptyHeader>
+          <EmptyTitle>You can't edit this artifact.</EmptyTitle>
+          <EmptyDescription>It may have been deleted, or it belongs to someone else.</EmptyDescription>
+        </EmptyHeader>
+        <Button className="rounded-full" asChild>
+          <Link to="/feed">Back to the gallery</Link>
+        </Button>
+      </Empty>
+    )
+  }
+  return <SubmitForm key={id ?? "new"} editing={editing?.artifact} />
+}
+
+function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   const navigate = useNavigate()
+  const { viewer } = useSession()
+  const categories = useQuery(api.categories.list)
+  const create = useMutation(api.artifacts.create)
+  const update = useMutation(api.artifacts.update)
+  const generateUploadUrl = useMutation(api.artifacts.generateUploadUrl)
+  const previewEmbeddable = useAction(api.artifacts.previewEmbeddable)
 
   const [url, setUrl] = React.useState(editing?.url ?? "")
   const [title, setTitle] = React.useState(editing?.title ?? "")
   const [pitch, setPitch] = React.useState(editing?.pitch ?? "")
-  const [category, setCategory] = React.useState<CategoryId | "">(editing?.category ?? "")
+  const [category, setCategory] = React.useState<Id<"categories"> | "">(editing?.category._id ?? "")
   const [check, setCheck] = React.useState<Check>(editing ? (editing.embeddable ? "embeds" : "blocked") : "idle")
-  const [hasCover, setHasCover] = React.useState(Boolean(editing))
+  const [cover, setCover] = React.useState(() => editing?.cover ?? randomCover())
+  // undefined = keep the current upload; an id = new upload.
+  const [coverStorageId, setCoverStorageId] = React.useState<Id<"_storage"> | undefined>()
+  const [coverUrl, setCoverUrl] = React.useState<string | null>(editing?.coverUrl ?? null)
+  const [uploading, setUploading] = React.useState(false)
+  const [saving, setSaving] = React.useState(false)
+  const [openedAt] = React.useState(() => Date.now())
+  const fileRef = React.useRef<HTMLInputElement>(null)
+  const checkedUrl = React.useRef(editing?.url ?? "")
 
-  const runCheck = () => {
-    if (!url) return
+  const runCheck = async () => {
+    const target = url.trim()
+    if (!target || target === checkedUrl.current) return
+    checkedUrl.current = target
     setCheck("checking")
-    setTimeout(() => setCheck(url.includes("rentorbuy") || url.includes("github.com") ? "blocked" : "embeds"), 900)
+    try {
+      const ok = await previewEmbeddable({ url: target })
+      if (checkedUrl.current === target) setCheck(ok ? "embeds" : "blocked")
+    } catch (err) {
+      checkedUrl.current = ""
+      setCheck("idle")
+      toastError(err)
+    }
   }
 
-  const preview: Artifact = {
-    ...(editing ?? artifactById("geocmx")!),
-    id: editing?.id ?? "preview",
+  const onPickCover = async (file: File | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith("image/")) return toast.error("The cover must be an image.")
+    if (file.size > COVER_MAX_BYTES) return toast.error("Keep the cover image under 5 MB.")
+    const localUrl = URL.createObjectURL(file)
+    setUploading(true)
+    try {
+      const size = await new Promise<{ w: number; h: number }>((resolve, reject) => {
+        const img = new Image()
+        img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight })
+        img.onerror = () => reject(new Error("Couldn't read that image."))
+        img.src = localUrl
+      })
+      const uploadUrl = await generateUploadUrl()
+      const res = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": file.type }, body: file })
+      if (!res.ok) throw new Error(`Upload failed: ${res.status}`)
+      const { storageId } = (await res.json()) as { storageId: Id<"_storage"> }
+      setCoverStorageId(storageId)
+      setCoverUrl(localUrl)
+      setCover((c) => ({ ...c, aspect: aspectFor(size.w, size.h) }))
+    } catch (err) {
+      URL.revokeObjectURL(localUrl)
+      toastError(err)
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const categoryDoc = categories?.find((c) => c._id === category)
+  const preview: ArtifactCardData = {
+    _id: (editing?._id ?? "preview") as Id<"artifacts">,
     title: title || "Your artifact",
-    category: (category || "toys") as CategoryId,
-    creator: CURRENT_USER_HANDLE,
-    postedAt: editing?.postedAt ?? TODAY,
-    cover: editing?.cover ?? { hues: [200, 280], shape: hasCover ? "ring" : "grid", aspect: "tall" },
+    pitch,
+    url,
+    cover,
+    coverUrl,
+    embeddable: check === "embeds",
     status: "live",
+    postedAt: editing?.postedAt ?? openedAt,
+    reviewCount: 0,
+    starSum: 0,
+    category: categoryDoc ?? { _id: "" as Id<"categories">, name: "Pick a category", slug: "", color: "white" },
+    creator: editing?.creator ?? {
+      _id: viewer!._id,
+      handle: viewer!.handle,
+      name: viewer!.name,
+      hue: viewer!.hue,
+      avatarUrl: viewer!.avatarUrl,
+    },
   }
 
-  const ready = url && title && pitch && category && hasCover && check !== "checking"
+  const ready = url.trim() && title.trim() && pitch.trim() && category && !uploading && !saving && check !== "checking"
+
+  const save = async () => {
+    if (!category) return
+    setSaving(true)
+    const fields = { url, title, pitch, categoryId: category, cover }
+    const savedId = await run(async () => {
+      if (editing) {
+        await update({ id: editing._id, ...fields, ...(coverStorageId ? { coverStorageId } : {}) })
+        return editing._id
+      }
+      return await create({ ...fields, coverStorageId })
+    })
+    setSaving(false)
+    if (!savedId) return
+    if (!editing) confetti({ particleCount: 140, spread: 80, origin: { y: 0.7 } })
+    toast(editing ? "Changes saved" : "It's live", {
+      description: editing ? undefined : "Your artifact is on the wall and in the Rising pool.",
+    })
+    navigate(editing ? `/a/${editing._id}` : `/u/${viewer!.handle}`)
+  }
 
   return (
     <div className="mx-auto grid max-w-5xl gap-12 md:grid-cols-[1fr_300px]">
@@ -68,15 +208,17 @@ export default function Submit() {
             <div className="flex gap-2">
               <Input
                 id="url"
+                type="url"
                 value={url}
                 onChange={(e) => {
                   setUrl(e.target.value)
                   setCheck("idle")
+                  checkedUrl.current = ""
                 }}
-                onBlur={runCheck}
+                onBlur={() => void runCheck()}
                 placeholder="https://your-thing.vercel.app"
               />
-              <Button variant="outline" onClick={runCheck} disabled={!url}>
+              <Button variant="outline" onClick={() => void runCheck()} disabled={!url.trim()}>
                 Check
               </Button>
             </div>
@@ -108,7 +250,7 @@ export default function Submit() {
 
           <Field>
             <FieldLabel htmlFor="title">Title</FieldLabel>
-            <Input id="title" value={title} maxLength={40} onChange={(e) => setTitle(e.target.value)} placeholder="GeoCmx" />
+            <Input id="title" value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} placeholder="GeoCmx" />
           </Field>
 
           <Field>
@@ -116,28 +258,32 @@ export default function Submit() {
             <Textarea
               id="pitch"
               value={pitch}
-              maxLength={140}
+              maxLength={PITCH_MAX}
               onChange={(e) => setPitch(e.target.value)}
               placeholder="What is it, in one breath?"
             />
-            <FieldDescription>{140 - pitch.length} characters left.</FieldDescription>
+            <FieldDescription>{PITCH_MAX - pitch.length} characters left.</FieldDescription>
           </Field>
 
           <Field>
             <FieldLabel>Category</FieldLabel>
-            <Select value={category} onValueChange={(v) => setCategory(v as CategoryId)}>
+            <Select value={category} onValueChange={(v) => setCategory(v as Id<"categories">)}>
               <SelectTrigger>
-                <SelectValue placeholder="Pick exactly one" />
+                <SelectValue placeholder={categories === undefined ? "Loading…" : "Pick exactly one"} />
               </SelectTrigger>
               <SelectContent>
-                {categories.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
+                {(categories ?? []).map((c) => (
+                  <SelectItem key={c._id} value={c._id}>
                     {c.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <FieldDescription>One category per artifact — it's what decides which board it climbs.</FieldDescription>
+            <FieldDescription>
+              {categories?.length === 0
+                ? "No categories yet — the owner hasn't set them up."
+                : "One category per artifact — it's what decides which board it climbs."}
+            </FieldDescription>
           </Field>
 
           <Field>
@@ -146,10 +292,29 @@ export default function Submit() {
               <CardContent className="flex flex-col items-center gap-3 text-center">
                 <ImageIcon className="size-6 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  {hasCover ? "cover.png — looks good." : "A screenshot or poster. This is what people see in the gallery."}
+                  {coverUrl
+                    ? "Your cover — looks good."
+                    : "A screenshot or poster. This is what people see in the gallery. Skip it and we'll use the generated art."}
                 </p>
-                <Button variant="outline" size="sm" className="rounded-full" onClick={() => setHasCover(true)}>
-                  {hasCover ? "Replace" : "Choose an image"}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    void onPickCover(e.target.files?.[0])
+                    e.target.value = ""
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  disabled={uploading}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {uploading ? <LoaderIcon className="animate-spin" /> : null}
+                  {uploading ? "Uploading…" : coverUrl ? "Replace" : "Choose an image"}
                 </Button>
               </CardContent>
             </Card>
@@ -157,17 +322,8 @@ export default function Submit() {
         </FieldGroup>
 
         <div className="flex gap-3">
-          <Button
-            className="rounded-full px-6"
-            disabled={!ready}
-            onClick={() => {
-              if (!editing) confetti({ particleCount: 140, spread: 80, origin: { y: 0.7 } })
-              toast(editing ? "Changes saved" : "It's live", {
-                description: editing ? undefined : "Your artifact is on the wall and in the Rising pool.",
-              })
-              navigate(editing ? `/a/${editing.id}` : `/u/${CURRENT_USER_HANDLE}`)
-            }}
-          >
+          <Button className="rounded-full px-6" disabled={!ready} onClick={() => void save()}>
+            {saving ? <LoaderIcon className="animate-spin" /> : null}
             {editing ? "Save changes" : "Post it — goes live now"}
           </Button>
           <Button variant="ghost" className="rounded-full" onClick={() => navigate(-1)}>
@@ -179,7 +335,7 @@ export default function Submit() {
       <aside className="space-y-3 md:sticky md:top-24 md:self-start">
         <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">How it'll hang</p>
         <div className="overflow-hidden rounded-2xl">
-          <ArtifactCover artifact={preview} className={hasCover ? "" : "opacity-40"} />
+          <ArtifactCover artifact={preview} />
         </div>
         <WallLabel artifact={preview} />
         {pitch && <p className="text-sm text-muted-foreground">{pitch}</p>}

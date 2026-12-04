@@ -46,21 +46,17 @@ import { ArtifactCover } from "@/components/ArtifactCover"
 import { ArtifactCard, PersonAvatar, SectionHeading, Stars } from "@/components/gallery-bits"
 import { SaveButton } from "@/components/SaveButton"
 import { useSession } from "@/components/session"
-import { board, formatNumber, relativeDate } from "@/lib/gallery"
-import {
-  artifactById,
-  categoryName,
-  liveArtifacts,
-  MIN_REVIEWS_FOR_RATING,
-  personByHandle,
-  reportReasons,
-  reviewsFor,
-} from "@/mock-data"
+import { Skeleton } from "@/components/ui/skeleton"
+import { relativeDate } from "@/lib/gallery"
+import { type ArtifactCardData, averageStars, MIN_REVIEWS_FOR_RATING } from "@/lib/artifact-view"
+import { run, toastError } from "@/lib/errors"
+import { personByHandle, reportReasons, reviewsFor } from "@/mock-data"
+import { useMutation, useQuery } from "convex/react"
+import { api } from "../../convex/_generated/api"
 
-function LiveFrame({ id }: { id: string }) {
-  const a = artifactById(id)!
+function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
   const [live, setLive] = React.useState(false)
-  const isReal = !a.url.includes(".example.")
+  const frameRef = React.useRef<HTMLIFrameElement>(null)
 
   return (
     <div className="overflow-hidden rounded-3xl border bg-card shadow-2xl">
@@ -76,7 +72,15 @@ function LiveFrame({ id }: { id: string }) {
             </a>
           </Button>
           {a.embeddable && (
-            <Button variant="ghost" size="icon-sm" aria-label="Full screen" onClick={() => toast("Full-screen view is part of the real build.")}>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Full screen"
+              onClick={() => {
+                if (!live) setLive(true)
+                else frameRef.current?.requestFullscreen().catch(toastError)
+              }}
+            >
               <MaximizeIcon />
             </Button>
           )}
@@ -84,20 +88,13 @@ function LiveFrame({ id }: { id: string }) {
       </div>
 
       {a.embeddable ? (
-        live && isReal ? (
-          <iframe src={a.url} title={a.title} className="aspect-[16/10] w-full bg-background" />
+        live ? (
+          <iframe ref={frameRef} src={a.url} title={a.title} allowFullScreen className="aspect-[16/10] w-full bg-background" />
         ) : (
           <div className="relative">
             <ArtifactCover artifact={a} aspect="fill" className="aspect-[16/10] w-full" />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/30">
-              <Button
-                size="lg"
-                className="rounded-full px-6"
-                onClick={() => {
-                  if (isReal) setLive(true)
-                  else toast("This is mock data", { description: "Only GeoCmx points at a real site in the prototype." })
-                }}
-              >
+              <Button size="lg" className="rounded-full px-6" onClick={() => setLive(true)}>
                 <PlayIcon /> Use it here
               </Button>
               <p className="font-mono text-xs text-foreground/80">Runs live in this frame</p>
@@ -237,9 +234,26 @@ export default function ArtifactPage() {
   const { me, requireSignIn } = useSession()
   const [reviewOpen, setReviewOpen] = React.useState(false)
   const [reportOpen, setReportOpen] = React.useState(false)
+  const result = useQuery(api.artifacts.get, { id })
+  const byCreator = useQuery(
+    api.artifacts.listByCreator,
+    result ? { handle: result.artifact.creator.handle } : "skip"
+  )
+  const removeArtifact = useMutation(api.artifacts.remove)
 
-  const a = artifactById(id)
-  if (!a) {
+  if (result === undefined) {
+    return (
+      <div className="mx-auto max-w-6xl space-y-12">
+        <Skeleton className="aspect-[16/10] w-full rounded-3xl" />
+        <div className="space-y-4">
+          <Skeleton className="h-16 w-2/3" />
+          <Skeleton className="h-6 w-1/2" />
+        </div>
+      </div>
+    )
+  }
+
+  if (result === null) {
     return (
       <Empty className="min-h-[60vh] border">
         <EmptyHeader>
@@ -253,13 +267,21 @@ export default function ArtifactPage() {
     )
   }
 
-  const creator = personByHandle(a.creator)!
-  const isMine = me === a.creator
-  const list = reviewsFor(a.id)
+  const { artifact: a, canEdit, canDelete } = result
+  const creator = a.creator
+  const isMine = canEdit
+  // Reviews arrive in Phase 5; until then the list is the (empty) mock one.
+  const list = reviewsFor(a._id)
   const myReview = list.find((r) => r.author === me)
-  const showAverage = a.totalReviews >= MIN_REVIEWS_FOR_RATING
-  const catRank = board("weekly", a.category).find((r) => r.artifact.id === a.id)?.rank
-  const more = liveArtifacts.filter((x) => x.creator === a.creator && x.id !== a.id).slice(0, 4)
+  const avg = averageStars(a)
+  const more = (byCreator ?? []).filter((x) => x.status === "live" && x._id !== a._id).slice(0, 4)
+
+  const onDelete = async () => {
+    const done = await run(() => removeArtifact({ id: a._id }))
+    if (done === undefined) return
+    toast(`${a.title} deleted`)
+    navigate(`/u/${creator.handle}`)
+  }
 
   return (
     <div className="mx-auto max-w-6xl space-y-12">
@@ -276,13 +298,13 @@ export default function ArtifactPage() {
       <section className="space-y-5">
         <SectionHeading index="01" title="Try it">
           <div className="flex items-center gap-2">
-            {a.status === "live" && <SaveButton artifact={a} />}
-            <Button variant="outline" className="rounded-full" onClick={() => navigate(`/drift?from=${a.id}`)}>
+            {a.status === "live" && <SaveButton artifact={{ id: a._id, title: a.title }} />}
+            <Button variant="outline" className="rounded-full" onClick={() => navigate(`/drift?from=${a._id}`)}>
               <WindIcon /> Drift from here
             </Button>
           </div>
         </SectionHeading>
-        <LiveFrame id={a.id} />
+        <LiveFrame artifact={a} />
       </section>
 
       <section className="grid gap-10 md:grid-cols-[1fr_320px]">
@@ -291,47 +313,45 @@ export default function ArtifactPage() {
           <h1 className="text-5xl font-bold tracking-tight md:text-7xl">{a.title}</h1>
           <p className="max-w-2xl text-lg text-muted-foreground">{a.pitch}</p>
           <div className="flex flex-wrap items-center gap-2 pt-2">
-            <Badge variant="outline">{categoryName(a.category)}</Badge>
+            <Badge variant="outline">{a.category.name}</Badge>
             <span className="font-mono text-xs text-muted-foreground">Posted {relativeDate(a.postedAt)}</span>
           </div>
           <div className="flex flex-wrap gap-2 pt-4">
-            {isMine ? (
-              <>
-                <Button variant="outline" className="rounded-full" asChild>
-                  <Link to={`/a/${a.id}/edit`}>
-                    <PencilIcon /> Edit
-                  </Link>
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="destructive" className="rounded-full">
-                      <Trash2Icon /> Delete
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete {a.title}?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        It disappears from the gallery and every leaderboard, and its {a.totalReviews} reviews go with it.
-                        This can't be undone.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Keep it</AlertDialogCancel>
-                      <AlertDialogAction
-                        variant="destructive"
-                        onClick={() => {
-                          toast(`${a.title} deleted`)
-                          navigate(`/u/${a.creator}`)
-                        }}
-                      >
-                        Delete for good
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </>
-            ) : (
+            {isMine && (
+              <Button variant="outline" className="rounded-full" asChild>
+                <Link to={`/a/${a._id}/edit`}>
+                  <PencilIcon /> Edit
+                </Link>
+              </Button>
+            )}
+            {canDelete && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="destructive" className="rounded-full">
+                    <Trash2Icon /> Delete
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete {a.title}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      It disappears from the gallery and every leaderboard, and its {a.reviewCount} reviews go with it.
+                      This can't be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Keep it</AlertDialogCancel>
+                    <AlertDialogAction
+                      variant="destructive"
+                      onClick={() => void onDelete()}
+                    >
+                      Delete for good
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+            {!isMine && (
               <Button variant="ghost" className="rounded-full text-muted-foreground" onClick={() => requireSignIn("report an artifact", () => setReportOpen(true))}>
                 <FlagIcon /> Report
               </Button>
@@ -355,17 +375,15 @@ export default function ArtifactPage() {
             <dl className="grid grid-cols-2 gap-4 font-mono text-xs">
               <div>
                 <dt className="text-muted-foreground uppercase">Visitors · 7d</dt>
-                <dd className="mt-1 text-lg text-foreground">{formatNumber(a.week.visitors)}</dd>
+                <dd className="mt-1 text-lg text-foreground">—</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground uppercase">Came back</dt>
-                <dd className="mt-1 text-lg text-foreground">{formatNumber(a.week.returning)}</dd>
+                <dd className="mt-1 text-lg text-foreground">—</dd>
               </div>
               <div className="col-span-2">
                 <dt className="text-muted-foreground uppercase">This week</dt>
-                <dd className="mt-1 text-foreground">
-                  #{catRank} in {categoryName(a.category)}
-                </dd>
+                <dd className="mt-1 text-foreground">— in {a.category.name}</dd>
               </div>
             </dl>
           </CardContent>
@@ -382,15 +400,15 @@ export default function ArtifactPage() {
         </SectionHeading>
 
         <div className="flex items-baseline gap-4">
-          {showAverage ? (
+          {avg !== null ? (
             <>
-              <span className="text-5xl font-semibold tracking-tight">{a.avgStars.toFixed(1)}</span>
-              <Stars value={a.avgStars} className="text-lg" />
-              <span className="font-mono text-xs text-muted-foreground">{a.totalReviews} reviews</span>
+              <span className="text-5xl font-semibold tracking-tight">{avg.toFixed(1)}</span>
+              <Stars value={avg} className="text-lg" />
+              <span className="font-mono text-xs text-muted-foreground">{a.reviewCount} reviews</span>
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              {a.totalReviews === 0 ? "No reviews yet." : `${a.totalReviews} review${a.totalReviews === 1 ? "" : "s"} so far.`}{" "}
+              {a.reviewCount === 0 ? "No reviews yet." : `${a.reviewCount} review${a.reviewCount === 1 ? "" : "s"} so far.`}{" "}
               The average shows once {MIN_REVIEWS_FOR_RATING} people have reviewed it.
             </p>
           )}
@@ -438,7 +456,7 @@ export default function ArtifactPage() {
           <SectionHeading index="04" title={`More by ${creator.name}`} />
           <div className="grid grid-cols-2 gap-5 md:grid-cols-4">
             {more.map((x) => (
-              <ArtifactCard key={x.id} artifact={{ ...x, cover: { ...x.cover, aspect: "square" } }} />
+              <ArtifactCard key={x._id} artifact={{ ...x, cover: { ...x.cover, aspect: "square" } }} />
             ))}
           </div>
         </section>

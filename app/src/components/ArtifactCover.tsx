@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react"
 import { archiveTone, monoTone } from "@/lib/archive-palette"
 import { cn } from "@/lib/utils"
-import type { Artifact } from "@/mock-data"
+import { type ArtifactLike, type ArtifactView, toArtifactView } from "@/lib/artifact-view"
 
-// Generated stand-in cover art. Real artifacts upload a cover image; this keeps the
-// prototype offline while still giving every artifact its own colour.
+// The uploaded cover image when there is one, over generated cover art (two hues + a motif)
+// that gives every artifact its own colour and is the fallback when nothing was uploaded.
 
 const aspectClass = {
   tall: "aspect-[4/5]",
@@ -12,7 +12,7 @@ const aspectClass = {
   wide: "aspect-[4/3]",
 } as const
 
-function coverStyle(a: Artifact): CSSProperties {
+function coverStyle(a: ArtifactView): CSSProperties {
   const [h1, h2] = a.cover.hues
   const mono = h1 === h2 && h1 === 0
   const from = mono ? monoTone : archiveTone(h1)
@@ -50,22 +50,27 @@ export function ArtifactCover({
   className,
   showMonogram = true,
 }: {
-  artifact: Artifact
+  artifact: ArtifactLike
   aspect?: keyof typeof aspectClass | "fill"
   className?: string
   showMonogram?: boolean
 }) {
-  const a = aspect ?? artifact.cover.aspect
+  const view = toArtifactView(artifact)
+  const a = aspect ?? view.cover.aspect
   return (
     <div
       className={cn("relative overflow-hidden", a !== "fill" && aspectClass[a], className)}
-      style={coverStyle(artifact)}
+      style={coverStyle(view)}
       aria-hidden
     >
-      {showMonogram && (
-        <span className="absolute bottom-2 left-3 font-mono text-[0.65rem] tracking-widest text-paper/85 uppercase">
-          {artifact.title.slice(0, 2)}
-        </span>
+      {view.coverUrl ? (
+        <img src={view.coverUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+      ) : (
+        showMonogram && (
+          <span className="absolute bottom-2 left-3 font-mono text-[0.65rem] tracking-widest text-paper/85 uppercase">
+            {view.title.slice(0, 2)}
+          </span>
+        )
       )}
     </div>
   )

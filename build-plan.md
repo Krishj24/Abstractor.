@@ -20,10 +20,10 @@ Single tenant. Public reads, sign-in required for actions (submit, save, review,
 - [x] Remove prototype map (`/screens`, Index.tsx) and demo variant routes
 
 ## Phase 2 — Artifacts, profiles, artifact page
-- [ ] Submit / edit / delete artifact (owner of artifact only), cover upload to Convex storage
-- [ ] Embeddability check action (X-Frame-Options / CSP frame-ancestors) → `embeddable`
-- [ ] Artifact page: live frame or "Open ↗", creator, category; creator edit/delete
-- [ ] Creator profile: bio, links, artifacts grid (own hidden artifacts visible to self)
+- [x] Submit / edit / delete artifact (owner of artifact only), cover upload to Convex storage
+- [x] Embeddability check action (X-Frame-Options / CSP frame-ancestors) → `embeddable`
+- [x] Artifact page: live frame or "Open ↗", creator, category; creator edit/delete
+- [x] Creator profile: bio, links, artifacts grid (own hidden artifacts visible to self)
 
 ## Phase 3 — Feed, visits, taste, search, Drift
 - [ ] Device id for signed-out visitors; visit recording (once per visitor/artifact/day, returning flag, time spent; creators' own ignored)
