@@ -5,10 +5,12 @@ import {
   action,
   env,
   internalMutation,
+  internalQuery,
+  mutation,
   query,
   type MutationCtx,
 } from "./_generated/server"
-import { fail, getViewer } from "./lib/auth"
+import { fail, getViewer, requireMember } from "./lib/auth"
 import { ensureDefaultFolder } from "./lib/folders"
 import { links, profileStatus, role } from "./lib/validators"
 
@@ -266,5 +268,113 @@ export const upsertViewer = internalMutation({
     })
     await ensureDefaultFolder(ctx, profileId)
     return profileId
+  },
+})
+
+// ─── Settings: edit my own profile ─────────────────────────────────────────
+
+const NAME_MAX = 40
+const BIO_MAX = 120
+const LINK_MAX = 300
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+
+function cleanLink(raw: string | undefined, label: string) {
+  const s = raw?.trim()
+  if (!s) return undefined
+  if (s.length > LINK_MAX) fail("INVALID", `That ${label} link is too long.`)
+  let u: URL
+  try {
+    u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`)
+  } catch {
+    fail("INVALID", `That ${label} link doesn't look like a web address.`)
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:")
+    fail("INVALID", `The ${label} link must start with http:// or https://.`)
+  if (!u.hostname.includes("."))
+    fail("INVALID", `That ${label} link doesn't look like a web address.`)
+  return u.toString()
+}
+
+/**
+ * Member: edit my own name, bio, links and avatar. Avatar is either an uploaded file
+ * (`avatarStorageId`, from artifacts.generateUploadUrl), an image URL (`avatarUrl`), or
+ * `avatarUrl: null` to go back to the generated avatar. Omit both to leave it alone.
+ */
+export const updateMine = mutation({
+  args: {
+    name: v.string(),
+    bio: v.string(),
+    links: v.object({
+      github: v.optional(v.string()),
+      x: v.optional(v.string()),
+      site: v.optional(v.string()),
+    }),
+    avatarUrl: v.optional(v.union(v.string(), v.null())),
+    avatarStorageId: v.optional(v.id("_storage")),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const viewer = await requireMember(ctx)
+    const name = args.name.trim().replace(/\s+/g, " ")
+    if (!name) fail("INVALID", "Add your name.")
+    if (name.length > NAME_MAX)
+      fail("INVALID", `Keep your name to ${NAME_MAX} characters or fewer.`)
+    const bio = args.bio.trim().replace(/\s+/g, " ")
+    if (bio.length > BIO_MAX)
+      fail("INVALID", `Keep your bio to ${BIO_MAX} characters or fewer.`)
+    const links = {
+      github: cleanLink(args.links.github, "GitHub"),
+      x: cleanLink(args.links.x, "X"),
+      site: cleanLink(args.links.site, "site"),
+    }
+
+    const patch: Partial<Doc<"profiles">> = { name, bio, links }
+    let dropOld = false
+    if (args.avatarStorageId) {
+      const file = await ctx.db.system.get(args.avatarStorageId)
+      if (!file) fail("INVALID", "The avatar upload didn't finish. Try again.")
+      if (!file.contentType?.startsWith("image/"))
+        fail("INVALID", "The avatar must be an image.")
+      if (file.size > AVATAR_MAX_BYTES)
+        fail("INVALID", "Keep the avatar image under 2 MB.")
+      const url = await ctx.storage.getUrl(args.avatarStorageId)
+      if (!url) fail("INVALID", "The avatar upload didn't finish. Try again.")
+      patch.avatarUrl = url
+      patch.avatarStorageId = args.avatarStorageId
+      dropOld = viewer.avatarStorageId !== args.avatarStorageId
+    } else if (args.avatarUrl !== undefined) {
+      patch.avatarUrl =
+        args.avatarUrl === null ? undefined : cleanLink(args.avatarUrl, "avatar")
+      patch.avatarStorageId = undefined
+      dropOld = true
+    }
+    if (dropOld && viewer.avatarStorageId)
+      await ctx.storage.delete(viewer.avatarStorageId)
+    await ctx.db.patch(viewer._id, patch)
+    return null
+  },
+})
+
+/** Internal: keep the profile's email in step after a confirmed WorkOS email change. */
+export const setEmail = internalMutation({
+  args: { profileId: v.id("profiles"), email: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { profileId, email }) => {
+    await ctx.db.patch(profileId, { email: email.trim().toLowerCase() })
+    return null
+  },
+})
+
+/** Internal: the calling member's profile (for actions). Throws like requireMember. */
+export const requireMemberInternal = internalQuery({
+  args: {},
+  returns: v.object({
+    _id: v.id("profiles"),
+    workosId: v.string(),
+    email: v.union(v.string(), v.null()),
+  }),
+  handler: async (ctx) => {
+    const p = await requireMember(ctx)
+    return { _id: p._id, workosId: p.workosId, email: p.email ?? null }
   },
 })

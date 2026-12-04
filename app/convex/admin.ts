@@ -1,0 +1,532 @@
+import { paginationOptsValidator, paginationResultValidator } from "convex/server"
+import { v } from "convex/values"
+import type { Doc, Id } from "./_generated/dataModel"
+import { mutation, query, type MutationCtx } from "./_generated/server"
+import { fail, requireOwner } from "./lib/auth"
+import { artifactCard, toCard } from "./lib/cards"
+import { folderColor, profileStatus, reportReason, role } from "./lib/validators"
+
+// Owner-only moderation and category management. EVERY function here starts with
+// requireOwner: hiding the Admin screen in the UI is not access control.
+
+const QUEUE_SCAN = 500
+const NAME_MAX = 40
+
+// ── helpers ────────────────────────────────────────────────────────────────
+
+async function openReportsFor(ctx: MutationCtx, artifactId: Id<"artifacts">) {
+  return await ctx.db
+    .query("reports")
+    .withIndex("by_artifactId_and_status", (q) =>
+      q.eq("artifactId", artifactId).eq("status", "open")
+    )
+    .take(QUEUE_SCAN)
+}
+
+/** Close every open report on an artifact with the given outcome. */
+async function resolveOpenReports(
+  ctx: MutationCtx,
+  artifactId: Id<"artifacts">,
+  outcome: "dismissed" | "actioned",
+  owner: Doc<"profiles">
+) {
+  const now = Date.now()
+  const open = await openReportsFor(ctx, artifactId)
+  await Promise.all(
+    open.map((r) =>
+      ctx.db.patch(r._id, {
+        status: outcome,
+        resolvedAt: now,
+        resolvedBy: owner._id,
+      })
+    )
+  )
+}
+
+async function requireArtifact(ctx: MutationCtx, id: Id<"artifacts">) {
+  const a = await ctx.db.get(id)
+  if (!a || a.status === "deleted") fail("NOT_FOUND", "That artifact is gone.")
+  return a
+}
+
+/** Ban a member: profile banned, open reports on their artifacts actioned, live artifacts hidden. */
+async function banProfile(
+  ctx: MutationCtx,
+  owner: Doc<"profiles">,
+  profileId: Id<"profiles">
+) {
+  const p = await ctx.db.get(profileId)
+  if (!p) fail("NOT_FOUND", "That person doesn't exist.")
+  if (p._id === owner._id) fail("INVALID", "You can't ban yourself.")
+  if (p.role === "owner") fail("FORBIDDEN", "Owners can't be banned.")
+  if (p.status !== "banned") await ctx.db.patch(p._id, { status: "banned" })
+
+  const now = Date.now()
+  for (const status of ["live", "hidden"] as const) {
+    const rows = await ctx.db
+      .query("artifacts")
+      .withIndex("by_creatorId_and_status", (q) =>
+        q.eq("creatorId", p._id).eq("status", status)
+      )
+      .take(500)
+    for (const a of rows) {
+      await resolveOpenReports(ctx, a._id, "actioned", owner)
+      if (status === "live") {
+        await ctx.db.patch(a._id, {
+          status: "hidden",
+          hiddenByBan: true,
+          openReportCount: 0,
+          updatedAt: now,
+        })
+      } else {
+        await ctx.db.patch(a._id, { openReportCount: 0 })
+      }
+    }
+  }
+  return p
+}
+
+function cleanName(raw: string) {
+  const name = raw.trim().replace(/\s+/g, " ")
+  if (!name) fail("INVALID", "Give the category a name.")
+  if (name.length > NAME_MAX)
+    fail("INVALID", `Keep the name under ${NAME_MAX} characters.`)
+  return name
+}
+
+function slugify(s: string) {
+  return s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "")
+}
+
+// ── reports ────────────────────────────────────────────────────────────────
+
+/** Owner: how many artifacts have open reports (the menu badge). */
+export const openReportCount = query({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const open = await ctx.db
+      .query("reports")
+      .withIndex("by_status", (q) => q.eq("status", "open"))
+      .take(QUEUE_SCAN)
+    const ids = [...new Set(open.map((r) => r.artifactId))]
+    const docs = await Promise.all(ids.map((id) => ctx.db.get(id)))
+    return docs.filter((a) => a && a.status !== "deleted").length
+  },
+})
+
+/** Owner: open reports grouped by artifact. Auto-hidden first, then most-reported. */
+export const reportsQueue = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      artifact: artifactCard,
+      autoHidden: v.boolean(),
+      reports: v.array(
+        v.object({
+          _id: v.id("reports"),
+          reason: reportReason,
+          createdAt: v.number(),
+          reporter: v.union(
+            v.object({ name: v.string(), handle: v.string() }),
+            v.null()
+          ),
+        })
+      ),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const open = await ctx.db
+      .query("reports")
+      .withIndex("by_status", (q) => q.eq("status", "open"))
+      .take(QUEUE_SCAN)
+    const byArtifact = new Map<Id<"artifacts">, Doc<"reports">[]>()
+    for (const r of open) {
+      const list = byArtifact.get(r.artifactId) ?? []
+      list.push(r)
+      byArtifact.set(r.artifactId, list)
+    }
+    const groups = await Promise.all(
+      [...byArtifact.entries()].map(async ([artifactId, rs]) => {
+        const a = await ctx.db.get(artifactId)
+        if (!a) return null
+        const card = await toCard(ctx, a)
+        if (!card) return null
+        const reports = await Promise.all(
+          rs.map(async (r) => {
+            const p = await ctx.db.get(r.reporterId)
+            return {
+              _id: r._id,
+              reason: r.reason,
+              createdAt: r._creationTime,
+              reporter: p ? { name: p.name, handle: p.handle } : null,
+            }
+          })
+        )
+        return {
+          artifact: card,
+          autoHidden: a.status === "hidden" && a.autoHidden,
+          reports,
+        }
+      })
+    )
+    return groups
+      .filter((g) => g !== null)
+      .sort(
+        (x, y) =>
+          Number(y.autoHidden) - Number(x.autoHidden) ||
+          y.reports.length - x.reports.length
+      )
+  },
+})
+
+/** Owner: dismiss an artifact's open reports. An auto-hidden artifact goes back on the walls. */
+export const dismissReports = mutation({
+  args: { artifactId: v.id("artifacts") },
+  returns: v.null(),
+  handler: async (ctx, { artifactId }) => {
+    const owner = await requireOwner(ctx)
+    const a = await requireArtifact(ctx, artifactId)
+    await resolveOpenReports(ctx, a._id, "dismissed", owner)
+    const patch: Partial<Doc<"artifacts">> = { openReportCount: 0 }
+    if (a.status === "hidden" && a.autoHidden) {
+      const creator = await ctx.db.get(a.creatorId)
+      // A banned creator's work stays hidden until they're unbanned.
+      if (creator?.status === "banned") patch.hiddenByBan = true
+      else patch.status = "live"
+      patch.autoHidden = false
+      patch.updatedAt = Date.now()
+    }
+    await ctx.db.patch(a._id, patch)
+    return null
+  },
+})
+
+/** Owner: hide an artifact; its open reports are marked actioned. */
+export const hideArtifact = mutation({
+  args: { artifactId: v.id("artifacts") },
+  returns: v.null(),
+  handler: async (ctx, { artifactId }) => {
+    const owner = await requireOwner(ctx)
+    const a = await requireArtifact(ctx, artifactId)
+    await resolveOpenReports(ctx, a._id, "actioned", owner)
+    await ctx.db.patch(a._id, {
+      status: "hidden",
+      // Hidden by the owner now, not by reports: stays hidden until restored by hand.
+      autoHidden: false,
+      openReportCount: 0,
+      updatedAt: Date.now(),
+    })
+    return null
+  },
+})
+
+/** Owner: ban the creator of a reported artifact (see `ban` for side effects). */
+export const banCreator = mutation({
+  args: { artifactId: v.id("artifacts") },
+  returns: v.null(),
+  handler: async (ctx, { artifactId }) => {
+    const owner = await requireOwner(ctx)
+    const a = await requireArtifact(ctx, artifactId)
+    await banProfile(ctx, owner, a.creatorId)
+    return null
+  },
+})
+
+// ── hidden artifacts ───────────────────────────────────────────────────────
+
+/** Owner: every hidden artifact and why it's hidden. */
+export const hiddenArtifacts = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      artifact: artifactCard,
+      why: v.union(v.literal("reports"), v.literal("ban"), v.literal("owner")),
+      openReports: v.number(),
+      creatorBanned: v.boolean(),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const rows = await ctx.db
+      .query("artifacts")
+      .withIndex("by_status_and_autoHidden", (q) => q.eq("status", "hidden"))
+      .order("desc")
+      .take(300)
+    // Auto-hidden first (the index sorts false before true).
+    rows.sort((x, y) => Number(y.autoHidden) - Number(x.autoHidden))
+    const out = await Promise.all(
+      rows.map(async (a) => {
+        const card = await toCard(ctx, a)
+        if (!card) return null
+        const creator = await ctx.db.get(a.creatorId)
+        return {
+          artifact: card,
+          why: a.autoHidden
+            ? ("reports" as const)
+            : a.hiddenByBan
+              ? ("ban" as const)
+              : ("owner" as const),
+          openReports: a.openReportCount,
+          creatorBanned: creator?.status === "banned",
+        }
+      })
+    )
+    return out.filter((x) => x !== null)
+  },
+})
+
+/** Owner: put a hidden artifact back on the walls. Open reports on it are dismissed. */
+export const restoreArtifact = mutation({
+  args: { artifactId: v.id("artifacts") },
+  returns: v.null(),
+  handler: async (ctx, { artifactId }) => {
+    const owner = await requireOwner(ctx)
+    const a = await requireArtifact(ctx, artifactId)
+    if (a.status !== "hidden") return null
+    const creator = await ctx.db.get(a.creatorId)
+    if (creator?.status === "banned")
+      fail("INVALID", "Its creator is banned. Unban them first.")
+    await resolveOpenReports(ctx, a._id, "dismissed", owner)
+    await ctx.db.patch(a._id, {
+      status: "live",
+      autoHidden: false,
+      hiddenByBan: undefined,
+      openReportCount: 0,
+      updatedAt: Date.now(),
+    })
+    return null
+  },
+})
+
+// ── categories ─────────────────────────────────────────────────────────────
+
+/** Owner: categories in order, with how many live artifacts each holds. */
+export const categories = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      _id: v.id("categories"),
+      name: v.string(),
+      slug: v.string(),
+      color: folderColor,
+      sortOrder: v.number(),
+      neighbours: v.array(
+        v.object({ _id: v.id("categories"), name: v.string() })
+      ),
+      liveCount: v.number(),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const rows = await ctx.db
+      .query("categories")
+      .withIndex("by_sortOrder")
+      .take(200)
+    const names = new Map(rows.map((c) => [c._id, c.name]))
+    return await Promise.all(
+      rows.map(async (c) => {
+        const live = await ctx.db
+          .query("artifacts")
+          .withIndex("by_categoryId_and_status_and_postedAt", (q) =>
+            q.eq("categoryId", c._id).eq("status", "live")
+          )
+          .take(1000)
+        return {
+          _id: c._id,
+          name: c.name,
+          slug: c.slug,
+          color: c.color,
+          sortOrder: c.sortOrder,
+          neighbours: c.neighbours
+            .filter((n) => names.has(n))
+            .map((n) => ({ _id: n, name: names.get(n)! })),
+          liveCount: live.length,
+        }
+      })
+    )
+  },
+})
+
+/** Owner: add a category at the end of the list. */
+export const addCategory = mutation({
+  args: { name: v.string(), color: v.optional(folderColor) },
+  returns: v.id("categories"),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx)
+    const name = cleanName(args.name)
+    const all = await ctx.db
+      .query("categories")
+      .withIndex("by_sortOrder")
+      .take(200)
+    if (all.length >= 200) fail("INVALID", "That's a lot of categories already.")
+    if (all.some((c) => c.name.toLowerCase() === name.toLowerCase()))
+      fail("INVALID", "A category with that name already exists.")
+    const root = slugify(name) || "category"
+    let slug = root
+    for (let n = 2; all.some((c) => c.slug === slug); n++) slug = `${root}-${n}`
+    const last = all[all.length - 1]
+    return await ctx.db.insert("categories", {
+      name,
+      slug,
+      color: args.color ?? "white",
+      sortOrder: last ? last.sortOrder + 1 : 0,
+      neighbours: [],
+    })
+  },
+})
+
+/** Owner: rename a category. The slug (used in links) stays the same. */
+export const renameCategory = mutation({
+  args: { id: v.id("categories"), name: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx)
+    const c = await ctx.db.get(args.id)
+    if (!c) fail("NOT_FOUND", "That category is gone.")
+    const name = cleanName(args.name)
+    const all = await ctx.db.query("categories").withIndex("by_sortOrder").take(200)
+    if (
+      all.some(
+        (o) => o._id !== c._id && o.name.toLowerCase() === name.toLowerCase()
+      )
+    )
+      fail("INVALID", "A category with that name already exists.")
+    await ctx.db.patch(c._id, { name })
+    return null
+  },
+})
+
+/** Owner: set the full category order. `ids` must list every category exactly once. */
+export const reorderCategories = mutation({
+  args: { ids: v.array(v.id("categories")) },
+  returns: v.null(),
+  handler: async (ctx, { ids }) => {
+    await requireOwner(ctx)
+    const all = await ctx.db.query("categories").withIndex("by_sortOrder").take(200)
+    const given = new Set(ids)
+    if (
+      given.size !== ids.length ||
+      ids.length !== all.length ||
+      all.some((c) => !given.has(c._id))
+    )
+      fail("INVALID", "The category list changed. Refresh and try again.")
+    await Promise.all(
+      ids.map((id, i) => ctx.db.patch(id, { sortOrder: i }))
+    )
+    return null
+  },
+})
+
+// ── people ─────────────────────────────────────────────────────────────────
+
+const personRow = v.object({
+  _id: v.id("profiles"),
+  handle: v.string(),
+  name: v.string(),
+  hue: v.number(),
+  avatarUrl: v.union(v.string(), v.null()),
+  role,
+  status: profileStatus,
+  joinedAt: v.number(),
+  artifactCount: v.number(),
+})
+
+/** Owner: everyone, newest first, or searched by name. Paged. */
+export const people = query({
+  args: { q: v.optional(v.string()), paginationOpts: paginationOptsValidator },
+  returns: paginationResultValidator(personRow),
+  handler: async (ctx, { q, paginationOpts }) => {
+    await requireOwner(ctx)
+    const term = q?.trim()
+    const result = term
+      ? await ctx.db
+          .query("profiles")
+          .withSearchIndex("search_name", (s) => s.search("name", term))
+          .paginate(paginationOpts)
+      : await ctx.db.query("profiles").order("desc").paginate(paginationOpts)
+    const page = await Promise.all(
+      result.page.map(async (p) => {
+        const counts = await Promise.all(
+          (["live", "hidden"] as const).map(async (status) =>
+            (
+              await ctx.db
+                .query("artifacts")
+                .withIndex("by_creatorId_and_status", (x) =>
+                  x.eq("creatorId", p._id).eq("status", status)
+                )
+                .take(500)
+            ).length
+          )
+        )
+        return {
+          _id: p._id,
+          handle: p.handle,
+          name: p.name,
+          hue: p.hue,
+          avatarUrl: p.avatarUrl ?? null,
+          role: p.role,
+          status: p.status,
+          joinedAt: p._creationTime,
+          artifactCount: counts[0] + counts[1],
+        }
+      })
+    )
+    return { ...result, page }
+  },
+})
+
+/**
+ * Owner: ban a member. Side effects: their live artifacts are hidden (marked hiddenByBan),
+ * open reports on their artifacts are actioned, and every write they try fails (requireMember).
+ * Owners (including yourself) can't be banned.
+ */
+export const ban = mutation({
+  args: { profileId: v.id("profiles") },
+  returns: v.null(),
+  handler: async (ctx, { profileId }) => {
+    const owner = await requireOwner(ctx)
+    await banProfile(ctx, owner, profileId)
+    return null
+  },
+})
+
+/** Owner: unban. Artifacts hidden by the ban go back live; ones hidden for other reasons stay hidden. */
+export const unban = mutation({
+  args: { profileId: v.id("profiles") },
+  returns: v.null(),
+  handler: async (ctx, { profileId }) => {
+    await requireOwner(ctx)
+    const p = await ctx.db.get(profileId)
+    if (!p) fail("NOT_FOUND", "That person doesn't exist.")
+    if (p.status !== "active") await ctx.db.patch(p._id, { status: "active" })
+    const hidden = await ctx.db
+      .query("artifacts")
+      .withIndex("by_creatorId_and_status", (q) =>
+        q.eq("creatorId", p._id).eq("status", "hidden")
+      )
+      .take(500)
+    const now = Date.now()
+    await Promise.all(
+      hidden
+        .filter((a) => a.hiddenByBan)
+        .map((a) =>
+          ctx.db.patch(a._id, {
+            hiddenByBan: undefined,
+            ...(a.autoHidden ? {} : { status: "live" as const, updatedAt: now }),
+          })
+        )
+    )
+    return null
+  },
+})

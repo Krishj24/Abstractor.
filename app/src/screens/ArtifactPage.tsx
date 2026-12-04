@@ -51,9 +51,10 @@ import { relativeDate } from "@/lib/gallery"
 import { type ArtifactCardData, averageStars, MIN_REVIEWS_FOR_RATING } from "@/lib/artifact-view"
 import { run, toastError } from "@/lib/errors"
 import { useVisit } from "@/lib/visits"
-import { personByHandle, reportReasons, reviewsFor } from "@/mock-data"
+import { type ReportReason, reportReasons } from "@/lib/reports"
 import { useMutation, useQuery } from "convex/react"
 import { api } from "../../convex/_generated/api"
+import type { Id } from "../../convex/_generated/dataModel"
 
 function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
   const [live, setLive] = React.useState(false)
@@ -124,16 +125,40 @@ function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
 function ReviewDialog({
   open,
   onOpenChange,
+  artifactId,
   title,
   initial,
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
+  artifactId: Id<"artifacts">
   title: string
-  initial?: { stars: number; note: string }
+  initial?: { _id: Id<"reviews">; stars: number; note: string }
 }) {
   const [stars, setStars] = React.useState(String(initial?.stars ?? 5))
   const [note, setNote] = React.useState(initial?.note ?? "")
+  const [busy, setBusy] = React.useState(false)
+  const upsert = useMutation(api.reviews.upsert)
+  const removeReview = useMutation(api.reviews.remove)
+
+  const onSave = async () => {
+    setBusy(true)
+    const done = await run(() => upsert({ artifactId, stars: Number(stars), note }))
+    setBusy(false)
+    if (done === undefined) return
+    onOpenChange(false)
+    toast("Review saved", { description: `${stars}★ — it counts toward this week's boards.` })
+  }
+
+  const onRemove = async () => {
+    if (!initial) return
+    setBusy(true)
+    const done = await run(() => removeReview({ reviewId: initial._id }))
+    setBusy(false)
+    if (done === undefined) return
+    onOpenChange(false)
+    toast("Review removed")
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -165,16 +190,15 @@ function ReviewDialog({
           </Field>
         </div>
         <DialogFooter>
+          {initial && (
+            <Button variant="ghost" className="rounded-full text-muted-foreground sm:mr-auto" disabled={busy} onClick={() => void onRemove()}>
+              Remove review
+            </Button>
+          )}
           <Button variant="ghost" className="rounded-full" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            className="rounded-full"
-            onClick={() => {
-              onOpenChange(false)
-              toast("Review saved", { description: `${stars}★ — it counts toward this week's boards.` })
-            }}
-          >
+          <Button className="rounded-full" disabled={busy} onClick={() => void onSave()}>
             Save review
           </Button>
         </DialogFooter>
@@ -183,8 +207,26 @@ function ReviewDialog({
   )
 }
 
-function ReportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const [reason, setReason] = React.useState("broken")
+function ReportDialog({
+  artifactId,
+  open,
+  onOpenChange,
+}: {
+  artifactId: Id<"artifacts">
+  open: boolean
+  onOpenChange: (o: boolean) => void
+}) {
+  const [reason, setReason] = React.useState<ReportReason>("broken")
+  const [busy, setBusy] = React.useState(false)
+  const report = useMutation(api.reports.create)
+  const send = async () => {
+    setBusy(true)
+    const ok = await run(() => report({ artifactId, reason }).then(() => true))
+    setBusy(false)
+    if (!ok) return
+    onOpenChange(false)
+    toast("Report sent", { description: "Thanks — the owner will take a look." })
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -194,7 +236,7 @@ function ReportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
             Reports go to the owner. Five reports from different people hide an artifact until it's reviewed.
           </DialogDescription>
         </DialogHeader>
-        <RadioGroup value={reason} onValueChange={setReason} className="gap-3">
+        <RadioGroup value={reason} onValueChange={(r) => setReason(r as ReportReason)} className="gap-3">
           {reportReasons.map((r) => (
             <Label
               key={r.id}
@@ -216,10 +258,8 @@ function ReportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
           <Button
             variant="destructive"
             className="rounded-full"
-            onClick={() => {
-              onOpenChange(false)
-              toast("Report sent", { description: "Thanks — the owner will take a look." })
-            }}
+            disabled={busy}
+            onClick={send}
           >
             Send report
           </Button>
@@ -241,6 +281,10 @@ export default function ArtifactPage() {
     result ? { handle: result.artifact.creator.handle } : "skip"
   )
   const removeArtifact = useMutation(api.artifacts.remove)
+  const artifactId = result?.artifact._id
+  const reviews = useQuery(api.reviews.forArtifact, artifactId ? { artifactId } : "skip")
+  const myReview = useQuery(api.reviews.mine, artifactId && me ? { artifactId } : "skip") ?? null
+  const stats = useQuery(api.boards.artifactStats, artifactId ? { artifactId } : "skip")
   // Count the visit and the time spent (creators' own visits are ignored server-side).
   useVisit(result?.artifact._id, { reportBounce: true })
 
@@ -273,9 +317,7 @@ export default function ArtifactPage() {
   const { artifact: a, canEdit, canDelete } = result
   const creator = a.creator
   const isMine = canEdit
-  // Reviews arrive in Phase 5; until then the list is the (empty) mock one.
-  const list = reviewsFor(a._id)
-  const myReview = list.find((r) => r.author === me)
+  const list = reviews ?? []
   const avg = averageStars(a)
   const more = (byCreator ?? []).filter((x) => x.status === "live" && x._id !== a._id).slice(0, 4)
 
@@ -378,15 +420,15 @@ export default function ArtifactPage() {
             <dl className="grid grid-cols-2 gap-4 font-mono text-xs">
               <div>
                 <dt className="text-muted-foreground uppercase">Visitors · 7d</dt>
-                <dd className="mt-1 text-lg text-foreground">—</dd>
+                <dd className="mt-1 text-lg text-foreground">{stats ? stats.visitors.toLocaleString() : "—"}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground uppercase">Came back</dt>
-                <dd className="mt-1 text-lg text-foreground">—</dd>
+                <dd className="mt-1 text-lg text-foreground">{stats ? stats.cameBack.toLocaleString() : "—"}</dd>
               </div>
               <div className="col-span-2">
                 <dt className="text-muted-foreground uppercase">This week</dt>
-                <dd className="mt-1 text-foreground">— in {a.category.name}</dd>
+                <dd className="mt-1 text-foreground">{stats?.weeklyRank ? `#${stats.weeklyRank}` : "—"} in {a.category.name}</dd>
               </div>
             </dl>
           </CardContent>
@@ -420,10 +462,10 @@ export default function ArtifactPage() {
         {list.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2">
             {list.map((rv) => {
-              const author = personByHandle(rv.author)!
+              const author = rv.reviewer
               return (
                 <MagicCard
-                  key={rv.id}
+                  key={rv._id}
                   className="rounded-3xl"
                   gradientColor="var(--accent)"
                   gradientFrom="var(--glow)"
@@ -438,7 +480,7 @@ export default function ArtifactPage() {
                       <Stars value={rv.stars} className="ml-auto text-sm" />
                     </div>
                     <p className="text-sm leading-relaxed text-muted-foreground">{rv.note}</p>
-                    <p className="font-mono text-[0.7rem] text-muted-foreground/70 uppercase">{relativeDate(rv.date)}</p>
+                    <p className="font-mono text-[0.7rem] text-muted-foreground/70 uppercase">{relativeDate(rv.updatedAt)}</p>
                   </div>
                 </MagicCard>
               )
@@ -466,13 +508,14 @@ export default function ArtifactPage() {
       )}
 
       <ReviewDialog
-        key={myReview?.id ?? "new"}
+        key={myReview ? `${myReview._id}-${myReview.updatedAt}` : "new"}
         open={reviewOpen}
         onOpenChange={setReviewOpen}
+        artifactId={a._id}
         title={a.title}
-        initial={myReview ? { stars: myReview.stars, note: myReview.note } : undefined}
+        initial={myReview ? { _id: myReview._id, stars: myReview.stars, note: myReview.note } : undefined}
       />
-      <ReportDialog open={reportOpen} onOpenChange={setReportOpen} />
+      <ReportDialog artifactId={a._id} open={reportOpen} onOpenChange={setReportOpen} />
     </div>
   )
 }

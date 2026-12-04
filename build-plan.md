@@ -37,15 +37,15 @@ Single tenant. Public reads, sign-in required for actions (submit, save, review,
 - [x] Folders list, folder page (rename, recolour, delete → orphans move to Saved), save picker
 
 ## Phase 5 — Reviews, reports, scoring, leaderboards
-- [ ] Reviews (1 per person per artifact, editable, not on own artifact); average only from 3 reviews
-- [ ] Reports; 5 distinct reporters auto-hide
-- [ ] Scoring per window; Rising / Weekly / Monthly / Creators boards, overall + per category, movement vs previous period
-- [ ] Daily cron snapshots board ranks for movement; "too little activity" state
-- [ ] Profile shows Creators-board rank overall + strongest category
+- [x] Reviews (1 per person per artifact, editable, not on own artifact); average only from 3 reviews
+- [x] Reports; 5 distinct reporters auto-hide
+- [x] Scoring per window; Rising / Weekly / Monthly / Creators boards, overall + per category, movement vs previous period
+- [x] Daily cron snapshots board ranks for movement; "too little activity" state
+- [x] Profile shows Creators-board rank overall + strongest category
 
 ## Phase 6 — Settings and Admin
-- [ ] Settings: profile edit; email/password changes via WorkOS (Convex actions)
-- [ ] Admin (owner only, server-enforced): reports queue, categories add/rename/reorder, people ban/unban, hidden artifacts restore
+- [x] Settings: profile edit; email/password changes via WorkOS (Convex actions)
+- [x] Admin (owner only, server-enforced): reports queue, categories add/rename/reorder, people ban/unban, hidden artifacts restore
 
 ## Phase 7 — Sweep
 - [ ] Delete `src/mock-data.ts`

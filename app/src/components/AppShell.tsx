@@ -26,7 +26,6 @@ import { ArtifactCover } from "@/components/ArtifactCover"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
 import { ThemeToggle } from "@/components/ThemeToggle"
-import { type Person, reports } from "@/mock-data"
 import { useQuery } from "convex/react"
 import { api } from "../../convex/_generated/api"
 
@@ -124,20 +123,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate()
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
-  const person: Person | undefined = viewer
-    ? {
-        handle: viewer.handle,
-        name: viewer.name,
-        bio: viewer.bio,
-        hue: viewer.hue,
-        links: [],
-        role: viewer.role,
-        status: viewer.status,
-        joined: new Date(viewer._creationTime).toISOString().slice(0, 10),
-      }
-    : undefined
-  // TODO(Phase 6): real open-report count from Convex.
-  const openReports = isOwner ? new Set(reports.filter((r) => r.status === "open").map((r) => r.artifactId)).size : 0
+  const person = viewer ?? undefined
+  // Artifacts with open reports (owner only; the query itself requires the owner).
+  const openReports = useQuery(api.admin.openReportCount, isOwner ? {} : "skip") ?? 0
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -173,7 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="relative rounded-full" aria-label="Account">
                     <PersonAvatar person={person} className="size-9" />
-                    {person.role === "owner" && openReports > 0 && (
+                    {isOwner && openReports > 0 && (
                       <span className="absolute top-0 right-0 size-2.5 rounded-full bg-glow ring-2 ring-board" />
                     )}
                   </Button>
@@ -190,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <DropdownMenuItem onSelect={() => navigate("/settings")}>
                     <SettingsIcon /> Settings
                   </DropdownMenuItem>
-                  {person.role === "owner" && (
+                  {isOwner && (
                     <DropdownMenuItem onSelect={() => navigate("/admin")}>
                       <ShieldIcon /> Admin
                       {openReports > 0 && <Badge className="ml-auto">{openReports}</Badge>}
