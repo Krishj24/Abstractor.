@@ -1,0 +1,290 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "@fontsource/caveat/500.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Batica — the heading face. Not on npm, so it's served from public/fonts/.
+  Drop Batica.woff2 (or .otf) there; until then headings fall back to Geist.
+  local() picks it up if it's installed on the machine.
+*/
+@font-face {
+  font-family: "Batica";
+  src:
+    local("Batica"),
+    local("Batica Regular"),
+    url("/fonts/Batica.woff2") format("woff2"),
+    url("/fonts/Batica.otf") format("opentype"),
+    url("/fonts/Batica.ttf") format("truetype");
+  font-display: swap;
+}
+
+/*
+  Abstractor — a playful studio, not a dashboard.
+  Palette: "The color archive" - Potting Soil #462E24, Cerulean #A4BCD4,
+  Sceptre Red #490B0C, Transparent Yellow #F3E5C2, Java Brown #1D120E.
+  Light: paper-grey room, cream board, Java ink. Dark: the same flipped - Java room,
+  cream ink. Folder colours are muted archive tones; dark ones are lifted in .dark
+  so they stay visible on Java Brown.
+*/
+
+@theme inline {
+  --font-heading: "Batica", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --font-hand: "Caveat", "Comic Sans MS", cursive;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-board: var(--board);
+  --color-ink: #1D120E;
+  --color-paper: #F3E5C2;
+  --color-rise: var(--rise);
+  --color-fall: var(--fall);
+  --color-glow: var(--glow);
+  --color-folder-yellow: var(--folder-yellow);
+  --color-folder-orange: var(--folder-orange);
+  --color-folder-red: var(--folder-red);
+  --color-folder-pink: var(--folder-pink);
+  --color-folder-violet: var(--folder-violet);
+  --color-folder-blue: var(--folder-blue);
+  --color-folder-sky: var(--folder-sky);
+  --color-folder-teal: var(--folder-teal);
+  --color-folder-green: var(--folder-green);
+  --color-folder-lime: var(--folder-lime);
+  --color-folder-white: var(--folder-white);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+  --animate-shiny-text: shiny-text 8s infinite;
+  @keyframes marquee {
+  from {
+    transform: translateX(0);
+    }
+  to {
+    transform: translateX(calc(-100% - var(--gap)));
+    }
+  }
+  @keyframes marquee-vertical {
+  from {
+    transform: translateY(0);
+    }
+  to {
+    transform: translateY(calc(-100% - var(--gap)));
+    }
+  }
+  @keyframes shiny-text {
+  0%, 90%, 100% {
+    background-position: calc(-100% - var(--shiny-width)) 0;
+    }
+  30%, 60% {
+    background-position: calc(100% + var(--shiny-width)) 0;
+    }
+  }
+}
+
+:root {
+  --background: #BFAD8F;
+  --board: #F3E5C2;
+  --foreground: #1D120E;
+  --card: #F8EFD9;
+  --card-foreground: #1D120E;
+  --popover: #FAF4E4;
+  --popover-foreground: #1D120E;
+  --primary: #1D120E;
+  --primary-foreground: #F3E5C2;
+  --secondary: #E6DAC0;
+  --secondary-foreground: #1D120E;
+  --muted: #E9DEC4;
+  --muted-foreground: #6B5446;
+  --accent: #E3D6BA;
+  --accent-foreground: #1D120E;
+  --destructive: #8E2420;
+  --border: rgb(29 18 14 / 12%);
+  --input: rgb(29 18 14 / 16%);
+  --ring: #5E7A96;
+  --rise: #4E6E8E;
+  --fall: #8E2420;
+  --glow: #A23A2E;
+  --folder-yellow: #E6CF96;
+  --folder-orange: #9A4A2A;
+  --folder-red: #490B0C;
+  --folder-pink: #D4A9A0;
+  --folder-violet: #5B3A4E;
+  --folder-blue: #3E5670;
+  --folder-sky: #A4BCD4;
+  --folder-teal: #9DB5A8;
+  --folder-green: #B3B58A;
+  --folder-lime: #CFCB98;
+  --folder-white: #FAF3E0;
+  --chart-1: #462E24;
+  --chart-2: #A4BCD4;
+  --chart-3: #490B0C;
+  --chart-4: #E6CF96;
+  --chart-5: #9DB5A8;
+  --radius: 1rem;
+  --sidebar: #F3E5C2;
+  --sidebar-foreground: #1D120E;
+  --sidebar-primary: #1D120E;
+  --sidebar-primary-foreground: #F3E5C2;
+  --sidebar-accent: #E3D6BA;
+  --sidebar-accent-foreground: #1D120E;
+  --sidebar-border: rgb(29 18 14 / 10%);
+  --sidebar-ring: #5E7A96;
+  color-scheme: light;
+}
+
+/* Night mode: the archive flipped - Java Brown room, cream ink. */
+.dark {
+  --background: #1D120E;
+  --board: #2B1D17;
+  --foreground: #F3E5C2;
+  --card: #352620;
+  --card-foreground: #F3E5C2;
+  --popover: #3A2A23;
+  --popover-foreground: #F3E5C2;
+  --primary: #F3E5C2;
+  --primary-foreground: #1D120E;
+  --secondary: #3E2D25;
+  --secondary-foreground: #F3E5C2;
+  --muted: #3A2A22;
+  --muted-foreground: #B9A98E;
+  --accent: #45332A;
+  --accent-foreground: #F3E5C2;
+  --destructive: #D26A5F;
+  --border: rgb(243 229 194 / 10%);
+  --input: rgb(243 229 194 / 15%);
+  --ring: #A4BCD4;
+  --rise: #A4BCD4;
+  --fall: #D26A5F;
+  --glow: #D9805F;
+  --folder-yellow: #D9C188;
+  --folder-orange: #A9573A;
+  --folder-red: #7A1E1C;
+  --folder-pink: #C29A92;
+  --folder-violet: #6E4A60;
+  --folder-blue: #4E6884;
+  --folder-sky: #A4BCD4;
+  --folder-teal: #8FA89A;
+  --folder-green: #A3A57C;
+  --folder-lime: #BFBB8A;
+  --folder-white: #E8DCBC;
+  --chart-1: #B9A98E;
+  --chart-2: #A4BCD4;
+  --chart-3: #D26A5F;
+  --chart-4: #D9C188;
+  --chart-5: #8FA89A;
+  --sidebar: #2B1D17;
+  --sidebar-foreground: #F3E5C2;
+  --sidebar-primary: #F3E5C2;
+  --sidebar-primary-foreground: #1D120E;
+  --sidebar-accent: #3E2D25;
+  --sidebar-accent-foreground: #F3E5C2;
+  --sidebar-border: rgb(243 229 194 / 8%);
+  --sidebar-ring: #A4BCD4;
+  color-scheme: dark;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  html {
+    @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+  }
+}
+
+/* The slowly turning arc of covers on the landing page */
+@keyframes ring-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@utility animate-ring {
+  animation: ring-spin 160s linear infinite;
+}
+
+@utility animate-ring-paused {
+  animation-play-state: paused;
+}
+
+/* A little wobble for the hand-drawn notes */
+@keyframes nudge {
+  0%,
+  100% {
+    transform: rotate(-4deg) translateX(0);
+  }
+  50% {
+    transform: rotate(-4deg) translateX(4px);
+  }
+}
+
+@utility animate-nudge {
+  animation: nudge 2.4s ease-in-out infinite;
+}
+/* Theme switch: a slow cross-fade of the whole page */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Smooth in-page jumps */
+html {
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

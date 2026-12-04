@@ -1,0 +1,230 @@
+import * as React from "react"
+import { Link, useNavigate } from "react-router-dom"
+import { ArrowRightIcon, TrophyIcon } from "lucide-react"
+import { animate, motion, useMotionValue, useTransform } from "motion/react"
+import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ArtifactCover } from "@/components/ArtifactCover"
+import { Headline } from "@/components/gallery-bits"
+import { ThemeToggle } from "@/components/ThemeToggle"
+import { useSession } from "@/components/session"
+import { EASE } from "@/components/transitions"
+import { shuffle } from "@/lib/gallery"
+import { liveArtifacts } from "@/mock-data"
+
+// The signed-out front door: an arc of artifact covers slowly turning around the name.
+
+const TILE_COUNT = 18
+/** How far a hovered tile rises, in screen pixels. */
+const LIFT = 28
+const tiles = shuffle(liveArtifacts, 3).slice(0, TILE_COUNT)
+
+/** How far back the arrow can be pulled, and how far it must go to launch, in px. */
+const PULL_MAX = 160
+const PULL_LAUNCH = 90
+
+function PullArrow({ onLaunch }: { onLaunch: () => void }) {
+  const x = useMotionValue(0)
+  const [launching, setLaunching] = React.useState(false)
+  const dragged = React.useRef(false)
+  // The band runs from the arrow back to where it rests; it tightens as you pull.
+  const band = useTransform(x, (v) => Math.max(0, -v))
+  const bandOpacity = useTransform(x, [-PULL_LAUNCH, -8, 0], [0.9, 0.35, 0])
+  const scale = useTransform(x, [-PULL_MAX, 0], [1.12, 1])
+  const hintOpacity = useTransform(x, [-40, 0], [0, 1])
+
+  const launch = () => {
+    setLaunching(true)
+    // Snap forward off the right edge, then the page zooms through to the gallery.
+    animate(x, window.innerWidth, { duration: 0.42, ease: [0.5, 0, 0.75, 0] }).then(onLaunch)
+  }
+  const springBack = () => animate(x, 0, { type: "spring", stiffness: 520, damping: 16 })
+
+  return (
+    <div className="absolute top-1/2 right-6 z-10 flex -translate-y-1/2 flex-col items-center md:right-10">
+      <div className="relative size-16 md:size-20">
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 left-1/2 h-0.5 -translate-y-1/2 rounded-full bg-foreground"
+          style={{ x, width: band, opacity: bandOpacity }}
+        />
+        <motion.button
+          type="button"
+          aria-label="Enter the gallery"
+          drag={launching ? false : "x"}
+          dragConstraints={{ left: -PULL_MAX, right: 0 }}
+          dragElastic={0.08}
+          dragMomentum={false}
+          style={{ x, scale }}
+          onDragStart={() => (dragged.current = true)}
+          onDragEnd={() => (x.get() <= -PULL_LAUNCH ? launch() : springBack())}
+          onClick={(e) => {
+            if (dragged.current) {
+              dragged.current = false
+              return
+            }
+            // Keyboard (Enter/Space) still goes straight in; a plain click shows how to pull.
+            if (e.detail === 0) launch()
+            else
+              animate(x, [0, -26, 0], { duration: 0.6, ease: EASE })
+          }}
+          className="relative flex size-full cursor-grab touch-none items-center justify-center rounded-full bg-secondary text-secondary-foreground shadow-lg outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+        >
+          <ArrowRightIcon className="size-6" />
+        </motion.button>
+      </div>
+      <motion.p
+        aria-hidden
+        style={{ opacity: hintOpacity }}
+        className="mt-3 w-28 animate-nudge text-center font-hand text-base leading-tight text-muted-foreground"
+      >
+        pull the arrow, and release
+      </motion.p>
+    </div>
+  )
+}
+
+export default function Landing() {
+  const navigate = useNavigate()
+  const { requireSignIn, setViewAs, viewAs } = useSession()
+  const ringRef = React.useRef<HTMLDivElement>(null)
+
+  // Each tile sits at its own angle on a ring that is itself turning, so "up" inside a
+  // tile points away from the centre. On hover the ring pauses; read its angle then and
+  // turn the screen's "up" into the tile's own frame, so the lift goes straight up.
+  const aimLift = (tile: HTMLElement, i: number) => {
+    const ring = ringRef.current
+    if (!ring) return
+    const m = new DOMMatrixReadOnly(getComputedStyle(ring).transform)
+    const ringAngle = Math.atan2(m.b, m.a)
+    const angle = ringAngle + ((2 * Math.PI) / TILE_COUNT) * i
+    tile.style.setProperty("--lift-x", `${(-LIFT * Math.sin(angle)).toFixed(2)}px`)
+    tile.style.setProperty("--lift-y", `${(-LIFT * Math.cos(angle)).toFixed(2)}px`)
+    // The title label turns back by the same angle so it reads level, and sits under
+    // the tile instead of above it when there's no room at the top of the screen.
+    tile.style.setProperty("--unturn", `${(-angle).toFixed(4)}rad`)
+    tile.dataset.labelBelow = String(tile.getBoundingClientRect().top < 110)
+  }
+
+  return (
+    <div className="relative h-svh min-h-[640px] overflow-hidden bg-background">
+      {/* top bar */}
+      <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-5 md:px-10">
+        <Link to="/feed" className="text-lg font-bold tracking-tight">
+          ABSTRACTOR<span className="text-glow">.</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          {viewAs === "signed-out" ? (
+            <>
+              <Button variant="ghost" size="sm" className="rounded-full" onClick={() => requireSignIn("join Abstractor")}>
+                Join
+              </Button>
+              <Button variant="outline" size="sm" className="rounded-full" onClick={() => setViewAs("owner")}>
+                Log in
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" className="rounded-full" asChild>
+              <Link to="/feed">Back to the gallery</Link>
+            </Button>
+          )}
+        </div>
+      </header>
+
+      {/* the turning arc */}
+      {/* The ring stops turning only while a tile is under the cursor (or focused). */}
+      <div
+        ref={ringRef}
+        className="absolute top-[60%] left-1/2 size-[calc(var(--ring-r)*2)] animate-ring has-[a:focus-visible]:animate-ring-paused has-[a:hover]:animate-ring-paused"
+        // Radius is capped by width and by height: the centre sits at 60% of the page,
+        // so the top tile should clear the header (~7.5rem). It never shrinks below
+        // 320px on wide screens, or the tiles would run into the hero text.
+        style={{ "--ring-r": "min(48vw, max(320px, min(440px, calc(0.6 * max(100svh, 640px) - 7.5rem))))" } as React.CSSProperties}
+      >
+        {tiles.map((a, i) => (
+          <Link
+            key={a.id}
+            to={`/a/${a.id}`}
+            onPointerEnter={(e) => aimLift(e.currentTarget, i)}
+            onFocus={(e) => aimLift(e.currentTarget, i)}
+            className="group/tile absolute top-1/2 left-1/2 -mt-10 -ml-10 block size-20 outline-none hover:z-10 focus-visible:z-10 md:-mt-12 md:-ml-12 md:size-24"
+            style={{
+              transform: `rotate(${(360 / TILE_COUNT) * i}deg) translateY(calc(var(--ring-r) * -1))`,
+            }}
+            aria-label={a.title}
+          >
+            {/* Pops out: lifts straight up the screen and grows, with a soft overshoot; settles back on leave. */}
+            <div className="size-full transition-[translate,scale,filter] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/tile:scale-125 group-hover/tile:drop-shadow-2xl group-hover/tile:[translate:var(--lift-x)_var(--lift-y)] group-focus-visible/tile:scale-125 group-focus-visible/tile:[translate:var(--lift-x)_var(--lift-y)] motion-reduce:transition-none">
+              <ArtifactCover
+                artifact={a}
+                aspect="square"
+                showMonogram={false}
+                className="size-full rounded-[28%] shadow-xl ring-4 ring-board transition-shadow duration-500 group-focus-visible/tile:ring-foreground"
+              />
+            </div>
+
+            {/* Title, level on screen: a zero-size pivot at the tile's centre, turned back upright. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-1/2 size-0"
+              style={{ transform: "rotate(var(--unturn, 0rad))" }}
+            >
+              <span className="absolute bottom-[5.5rem] left-0 -translate-x-1/2 translate-y-1 rounded-full bg-background/85 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap opacity-0 shadow-lg ring-1 ring-border backdrop-blur transition-[opacity,translate] duration-300 ease-out group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-hover/tile:delay-100 group-focus-visible/tile:translate-y-0 group-focus-visible/tile:opacity-100 group-data-[label-below=true]/tile:top-[2.75rem] group-data-[label-below=true]/tile:bottom-auto md:bottom-[6.25rem] md:group-data-[label-below=true]/tile:bottom-auto">
+                {a.title}
+              </span>
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      {/* fade the bottom of the ring into the floor */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background via-background/80 to-transparent" />
+
+      {/* centre copy */}
+      <div className="absolute inset-x-0 top-[56%] z-10 mx-auto flex max-w-md -translate-y-1/2 flex-col items-center px-6 text-center">
+        <p className="mb-4 font-mono text-[0.7rem] tracking-[0.3em] text-muted-foreground uppercase">
+          A gallery for things people built
+        </p>
+        <Headline light="Wander" bold="in." className="md:text-8xl" />
+        <p className="mt-4 text-sm font-medium tracking-tight text-foreground/70">
+          Hover a tile to peek. Click to try it.
+        </p>
+        <p className="mt-4 text-sm text-balance text-muted-foreground md:text-base">
+          Tools, toys, games and gloriously useless experiments from developers and vibe coders. Try them live. Keep the
+          ones that stick.
+        </p>
+        <div className="mt-8 flex items-center gap-3">
+          <Button className="rounded-full px-5" onClick={() => navigate("/drift")}>
+            Start drifting
+          </Button>
+          <Button variant="outline" className="rounded-full px-5" onClick={() => navigate("/feed")}>
+            Browse the gallery
+          </Button>
+        </div>
+      </div>
+
+      <p className="pointer-events-none absolute inset-x-0 bottom-6 z-10 text-center font-mono text-xs text-muted-foreground">
+        © {new Date().getFullYear()} Krish
+      </p>
+
+      {/* big round arrow: pull it back like a slingshot and let go to fly into the gallery */}
+      <PullArrow onLaunch={() => navigate("/feed")} />
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="secondary"
+            size="icon-lg"
+            className="absolute right-6 bottom-6 z-10 size-12 rounded-full md:right-10"
+            onClick={() => navigate("/boards")}
+            aria-label="Leaderboards"
+          >
+            <TrophyIcon className="size-5" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="left">This week's charts</TooltipContent>
+      </Tooltip>
+    </div>
+  )
+}
