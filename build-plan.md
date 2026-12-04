@@ -48,11 +48,11 @@ Single tenant. Public reads, sign-in required for actions (submit, save, review,
 - [x] Admin (owner only, server-enforced): reports queue, categories add/rename/reorder, people ban/unban, hidden artifacts restore
 
 ## Phase 7 — Sweep
-- [ ] Delete `src/mock-data.ts`
-- [ ] Every exported Convex function checked for auth / intended public read
-- [ ] Empty states, error paths, no raw errors
-- [ ] `npm run build` passes; WorkOS doctor clean
-- [ ] Vercel: build command, env vars, prod redirect URI
+- [x] Delete `src/mock-data.ts`
+- [x] Every exported Convex function checked for auth / intended public read
+- [x] Empty states, error paths, no raw errors
+- [x] `npm run build` passes; WorkOS doctor clean
+- [ ] Vercel: code ready (app/vercel.json, app/.env.example); still to do: create project, set env vars, prod redirect URI, WorkOS custom auth domain
 
 ## Owner bootstrap (after everything)
 - [ ] Ask for owner email, set `OWNER_EMAIL` on dev Convex, send WorkOS invitation

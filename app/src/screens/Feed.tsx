@@ -174,7 +174,7 @@ export default function Feed() {
       )}
 
       {/* rooms — each category as a strip of three covers; click to drift through it */}
-      {variant !== "empty" && (
+      {variant !== "empty" && (rooms ?? []).some((r) => r.count > 0) && (
         <section className="space-y-4">
           <div className="flex items-end justify-between gap-4">
             <h2 className="text-2xl font-semibold tracking-tight">Rooms to wander</h2>

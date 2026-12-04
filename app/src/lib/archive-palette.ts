@@ -1,5 +1,5 @@
 // "The color archive" tones for generated art (covers, avatars).
-// Mock data still stores a hue per artifact/person; that hue is snapped to the nearest
+// Every artifact cover and profile stores a hue; that hue is snapped to the nearest
 // archive tone, so every item keeps its own colour but stays inside the palette.
 // Built around Potting Soil #462E24, Cerulean #A4BCD4, Sceptre Red #490B0C,
 // Transparent Yellow #F3E5C2 and Java Brown #1D120E, plus a few muted siblings.

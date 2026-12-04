@@ -372,13 +372,14 @@ export const setEmbeddable = internalMutation({
   },
 })
 
-/** Signed-in: a preview of the check for the submit form. Saving runs the real one. */
+/** Member: a preview of the check for the submit form. Saving runs the real one. */
 export const previewEmbeddable = action({
   args: { url: v.string() },
   returns: v.union(v.boolean(), v.null()),
   handler: async (ctx, { url }) => {
-    const identity = await ctx.auth.getUserIdentity()
-    if (!identity) fail("UNAUTHENTICATED", "Sign in to do that.")
+    // Same gate as posting (signed in, provisioned, not banned): only members can make
+    // the server fetch a URL.
+    await ctx.runQuery(internal.profiles.requireMemberInternal, {})
     let u: URL
     try {
       u = new URL(url.trim())

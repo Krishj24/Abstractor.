@@ -1,6 +1,6 @@
 import { v, type Infer } from "convex/values"
 
-// Shared enum validators. Values mirror src/mock-data.ts so screens need minimal change.
+// Shared enum validators used across the Convex functions.
 
 /** Palette shared by categories and folders. */
 export const folderColor = v.union(

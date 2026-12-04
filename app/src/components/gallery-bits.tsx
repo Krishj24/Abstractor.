@@ -10,14 +10,6 @@ import { SaveButton } from "@/components/SaveButton"
 import { cn } from "@/lib/utils"
 import { type FeedSlot, relativeDate } from "@/lib/gallery"
 import { type ArtifactLike, toArtifactView } from "@/lib/artifact-view"
-import {
-  type FeedNote,
-  artifactById,
-  artifacts,
-  categoryName,
-  personByHandle,
-  reviews,
-} from "@/mock-data"
 
 /** Editorial numbered heading: "01 · What's rising" */
 export function SectionHeading({
@@ -178,57 +170,6 @@ export function CoverStrip({
   )
 }
 
-/** A text-only tile on the wall: a review quote, a maker, or a room to drift. */
-export function NoteTile({ note }: { note: FeedNote }) {
-  const tile = "flex flex-col justify-between gap-6 rounded-3xl border p-6 transition-colors hover:bg-accent"
-
-  if (note.kind === "review") {
-    const rv = reviews.find((r) => r.id === note.reviewId)
-    const a = rv && artifactById(rv.artifactId)
-    const who = rv && personByHandle(rv.author)
-    if (!rv || !a) return null
-    return (
-      <Link to={`/a/${a.id}`} className={cn(tile, "aspect-[4/5]")}>
-        <Stars value={rv.stars} className="text-sm" />
-        <p className="font-heading text-2xl leading-snug font-semibold tracking-tight">“{rv.note}”</p>
-        <p className="font-mono text-[0.7rem] tracking-wide text-muted-foreground uppercase">
-          {who?.name ?? rv.author} on {a.title}
-        </p>
-      </Link>
-    )
-  }
-
-  if (note.kind === "creator") {
-    const p = personByHandle(note.handle)
-    if (!p) return null
-    const made = artifacts.filter((a) => a.creator === p.handle && a.status === "live").length
-    return (
-      <Link to={`/u/${p.handle}`} className={cn(tile, "items-center text-center")}>
-        <p className="font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">A maker</p>
-        <div className="flex flex-col items-center gap-3">
-          <PersonAvatar person={p} className="size-14" />
-          <p className="font-heading text-3xl font-bold tracking-tight">{p.name}</p>
-          <p className="text-sm text-muted-foreground">{p.bio}</p>
-        </div>
-        <p className="font-mono text-[0.7rem] text-muted-foreground">
-          {made} on the walls · joined {relativeDate(p.joined)}
-        </p>
-      </Link>
-    )
-  }
-
-  const count = artifacts.filter((a) => a.category === note.category && a.status === "live").length
-  return (
-    <Link to={`/drift?cat=${note.category}`} className={cn(tile, "aspect-square bg-foreground text-background hover:bg-foreground/90")}>
-      <p className="font-mono text-[0.7rem] tracking-widest uppercase opacity-60">A room</p>
-      <p className="font-heading text-4xl leading-[0.95] font-bold tracking-tight">{categoryName(note.category)}</p>
-      <p className="text-sm opacity-70">
-        {count} things · drift this room →
-      </p>
-    </Link>
-  )
-}
-
 export function Masonry({ children }: { children: React.ReactNode }) {
   return (
     <div className="columns-2 gap-5 md:columns-3 xl:columns-4 2xl:columns-5 [&>*]:mb-7 [&>*]:break-inside-avoid">
@@ -237,7 +178,7 @@ export function Masonry({ children }: { children: React.ReactNode }) {
   )
 }
 
-/** Anyone with a name and an avatar tint: a mock Person or a Convex profile. */
+/** Anyone with a name and an avatar tint (a Convex profile or creator summary). */
 type AvatarPerson = { name: string; hue: number; avatarUrl?: string | null }
 
 export function PersonAvatar({ person, className }: { person: AvatarPerson; className?: string }) {

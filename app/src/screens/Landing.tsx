@@ -1,5 +1,6 @@
 import * as React from "react"
 import { Link, useNavigate } from "react-router-dom"
+import { useQuery } from "convex/react"
 import { ArrowRightIcon, TrophyIcon } from "lucide-react"
 import { animate, motion, useMotionValue, useTransform } from "motion/react"
 import { Button } from "@/components/ui/button"
@@ -10,14 +11,13 @@ import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
 import { shuffle } from "@/lib/gallery"
-import { liveArtifacts } from "@/mock-data"
+import { api } from "../../convex/_generated/api"
 
 // The signed-out front door: an arc of artifact covers slowly turning around the name.
 
 const TILE_COUNT = 18
 /** How far a hovered tile rises, in screen pixels. */
 const LIFT = 28
-const tiles = shuffle(liveArtifacts, 3).slice(0, TILE_COUNT)
 
 /** How far back the arrow can be pulled, and how far it must go to launch, in px. */
 const PULL_MAX = 160
@@ -89,6 +89,20 @@ export default function Landing() {
   const { requireSignIn, signIn, viewAs } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
 
+  // Real covers: the newest posts plus each room's newest, de-duplicated. A small gallery
+  // repeats round the ring so the arc stays full; an empty one shows no tiles at all.
+  const recent = useQuery(api.feed.recent)
+  const rooms = useQuery(api.feed.rooms)
+  const tiles = React.useMemo(() => {
+    const seen = new Set<string>()
+    const pool = [...(recent ?? []), ...(rooms ?? []).flatMap((r) => r.covers)].filter((a) =>
+      seen.has(a._id) ? false : (seen.add(a._id), true)
+    )
+    if (pool.length === 0) return []
+    const order = shuffle(pool, 3)
+    return Array.from({ length: TILE_COUNT }, (_, i) => order[i % order.length])
+  }, [recent, rooms])
+
   // Each tile sits at its own angle on a ring that is itself turning, so "up" inside a
   // tile points away from the centre. On hover the ring pauses; read its angle then and
   // turn the screen's "up" into the tile's own frame, so the lift goes straight up.
@@ -144,8 +158,8 @@ export default function Landing() {
       >
         {tiles.map((a, i) => (
           <Link
-            key={a.id}
-            to={`/a/${a.id}`}
+            key={i}
+            to={`/a/${a._id}`}
             onPointerEnter={(e) => aimLift(e.currentTarget, i)}
             onFocus={(e) => aimLift(e.currentTarget, i)}
             className="group/tile absolute top-1/2 left-1/2 -mt-10 -ml-10 block size-20 outline-none hover:z-10 focus-visible:z-10 md:-mt-12 md:-ml-12 md:size-24"

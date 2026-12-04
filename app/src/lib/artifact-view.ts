@@ -1,15 +1,14 @@
 import type { FunctionReturnType } from "convex/server"
 import type { api } from "../../convex/_generated/api"
-import { type Artifact as MockArtifact, categoryName, personByHandle } from "@/mock-data"
 
 // The artifact shape the shared gallery components render, and the adapter that gets there
-// from either a Convex artifact card or (until the remaining screens move over) a mock one.
+// from a Convex artifact card.
 
 /** What `api.artifacts.get` / `listByCreator` return for one artifact. */
 export type ArtifactCardData = FunctionReturnType<typeof api.artifacts.listByCreator>[number]
 
-/** Either source. Drop MockArtifact once src/mock-data.ts is gone (Phase 7). */
-export type ArtifactLike = ArtifactCardData | MockArtifact
+/** What the shared gallery components accept: a Convex artifact card. */
+export type ArtifactLike = ArtifactCardData
 
 export type ArtifactView = {
   id: string
@@ -18,39 +17,24 @@ export type ArtifactView = {
   /** Uploaded cover image; null → generated cover art. */
   coverUrl: string | null
   status: "live" | "hidden"
-  /** ms timestamp (Convex) or "YYYY-MM-DD" (mock); relativeDate accepts both. */
-  postedAt: number | string
+  /** ms timestamp. */
+  postedAt: number
   categoryName: string
   creatorName: string
   creatorHandle: string
 }
 
-const isCard = (a: ArtifactLike): a is ArtifactCardData => "_id" in a
-
 export function toArtifactView(a: ArtifactLike): ArtifactView {
-  if (isCard(a)) {
-    return {
-      id: a._id,
-      title: a.title,
-      cover: a.cover,
-      coverUrl: a.coverUrl,
-      status: a.status,
-      postedAt: a.postedAt,
-      categoryName: a.category.name,
-      creatorName: a.creator.name,
-      creatorHandle: a.creator.handle,
-    }
-  }
   return {
-    id: a.id,
+    id: a._id,
     title: a.title,
     cover: a.cover,
-    coverUrl: null,
+    coverUrl: a.coverUrl,
     status: a.status,
     postedAt: a.postedAt,
-    categoryName: categoryName(a.category),
-    creatorName: personByHandle(a.creator)?.name ?? a.creator,
-    creatorHandle: a.creator,
+    categoryName: a.category.name,
+    creatorName: a.creator.name,
+    creatorHandle: a.creator.handle,
   }
 }
 

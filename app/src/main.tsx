@@ -17,6 +17,10 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AuthKitProvider
       clientId={import.meta.env.VITE_WORKOS_CLIENT_ID as string}
+      // Off localhost, AuthKit keeps the refresh token in an httpOnly cookie on the auth
+      // host, so production needs a WorkOS custom auth domain on this site's domain
+      // (e.g. auth.example.com). devMode is left to AuthKit's default: on for localhost only.
+      apiHostname={(import.meta.env.VITE_WORKOS_API_HOSTNAME as string | undefined) || undefined}
       redirectUri={`${window.location.origin}/callback`}
       onRedirectCallback={({ state }) => {
         // `state` is untrusted; only keep a same-origin path. /callback navigates there.

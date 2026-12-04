@@ -4,7 +4,7 @@ import { internalMutation } from "./_generated/server"
 import type { FolderColor } from "./lib/validators"
 
 // Configuration, not demo data: the spec's starting categories.
-// Slugs and colours match src/mock-data.ts. Run: npx convex run seed:categories
+// Run: npx convex run seed:categories
 const STARTING_CATEGORIES: {
   slug: string
   name: string
