@@ -5,13 +5,14 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { SessionProvider } from "@/components/session"
 import { useTheme } from "@/components/theme-provider"
 import { PageFade, ShellLayout, ZoomThrough } from "@/components/transitions"
+import { ErrorBoundary } from "@/components/ErrorBoundary"
 import Admin from "@/screens/Admin"
 import ArtifactPage from "@/screens/ArtifactPage"
+import Callback from "@/screens/Callback"
 import Drift from "@/screens/Drift"
 import Feed from "@/screens/Feed"
 import FolderPage from "@/screens/FolderPage"
 import Folders from "@/screens/Folders"
-import Index from "@/screens/Index"
 import Landing from "@/screens/Landing"
 import Leaderboards from "@/screens/Leaderboards"
 import Profile from "@/screens/Profile"
@@ -23,7 +24,7 @@ function ThemedToaster() {
   return <Toaster theme={theme} position="bottom-center" />
 }
 
-const FULL_SCREEN = ["/", "/welcome", "/drift", "/screens"]
+const FULL_SCREEN = ["/", "/welcome", "/drift", "/callback"]
 
 function AnimatedRoutes() {
   const location = useLocation()
@@ -32,25 +33,21 @@ function AnimatedRoutes() {
   const section = FULL_SCREEN.includes(location.pathname) ? location.pathname : "app"
 
   return (
+    <ErrorBoundary resetKey={location.pathname}>
     <AnimatePresence mode="wait" onExitComplete={() => window.scrollTo({ top: 0, behavior: "instant" })}>
       <Routes location={location} key={section}>
         {/* The front door is the first thing anyone sees. */}
         <Route path="/" element={<ZoomThrough><Landing /></ZoomThrough>} />
         <Route path="/welcome" element={<Navigate to="/" replace />} />
-        {/* Prototype map of every screen. */}
-        <Route path="/screens" element={<PageFade><Index /></PageFade>} />
+        <Route path="/callback" element={<Callback />} />
         <Route path="/drift" element={<PageFade><Drift /></PageFade>} />
         <Route element={<ShellLayout />}>
           <Route path="/feed" element={<Feed />} />
-          <Route path="/feed/newcomer" element={<Feed key="newcomer" variant="newcomer" />} />
-          <Route path="/feed/empty" element={<Feed key="empty" variant="empty" />} />
           <Route path="/a/:id" element={<ArtifactPage />} />
           <Route path="/a/:id/edit" element={<Submit />} />
           <Route path="/submit" element={<Submit />} />
           <Route path="/u/:handle" element={<Profile />} />
           <Route path="/boards" element={<Leaderboards />} />
-          <Route path="/boards/long" element={<Leaderboards key="long" variant="long" />} />
-          <Route path="/boards/quiet" element={<Leaderboards key="quiet" variant="quiet" />} />
           <Route path="/folders" element={<Folders />} />
           <Route path="/folders/:id" element={<FolderPage />} />
           <Route path="/settings" element={<Settings />} />
@@ -58,6 +55,7 @@ function AnimatedRoutes() {
         </Route>
       </Routes>
     </AnimatePresence>
+    </ErrorBoundary>
   )
 }
 

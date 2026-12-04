@@ -19,15 +19,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Kbd } from "@/components/ui/kbd"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
 import { ThemeToggle } from "@/components/ThemeToggle"
-import { liveArtifacts, people, personByHandle, reports } from "@/mock-data"
+import { type Person, liveArtifacts, people, reports } from "@/mock-data"
 
 // Not a dashboard: a single "board" sitting on a paper-grey room, with a
 // magazine-style top bar. No sidebar.
@@ -107,12 +105,24 @@ function NavLinks({ onNavigate, className }: { onNavigate?: () => void; classNam
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { viewAs, setViewAs, me, requireSignIn } = useSession()
+  const { viewer, isOwner, signIn, signOut, requireSignIn } = useSession()
   const navigate = useNavigate()
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
-  const person = me ? personByHandle(me) : undefined
-  const openReports = new Set(reports.filter((r) => r.status === "open").map((r) => r.artifactId)).size
+  const person: Person | undefined = viewer
+    ? {
+        handle: viewer.handle,
+        name: viewer.name,
+        bio: viewer.bio,
+        hue: viewer.hue,
+        links: [],
+        role: viewer.role,
+        status: viewer.status,
+        joined: new Date(viewer._creationTime).toISOString().slice(0, 10),
+      }
+    : undefined
+  // TODO(Phase 6): real open-report count from Convex.
+  const openReports = isOwner ? new Set(reports.filter((r) => r.status === "open").map((r) => r.artifactId)).size : 0
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -172,7 +182,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setViewAs("signed-out")}>
+                  <DropdownMenuItem onSelect={() => signOut()}>
                     <LogOutIcon /> Sign out
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -182,7 +192,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Button variant="ghost" className="hidden rounded-full sm:inline-flex" onClick={() => requireSignIn("join Abstractor")}>
                   Join
                 </Button>
-                <Button variant="outline" className="rounded-full" onClick={() => setViewAs("owner")}>
+                <Button variant="outline" className="rounded-full" onClick={() => signIn()}>
                   Log in
                 </Button>
               </>
@@ -211,25 +221,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
           <span>© {new Date().getFullYear()} Krish</span>
         </footer>
-      </div>
-
-      {/* prototype-only switch */}
-      <div className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border bg-card/90 py-1 pr-1 pl-3 shadow-lg backdrop-blur">
-        <span className="font-mono text-[0.6rem] tracking-widest text-muted-foreground uppercase">View as</span>
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={viewAs}
-          onValueChange={(v) => v && setViewAs(v as typeof viewAs)}
-        >
-          <ToggleGroupItem value="owner" className="rounded-full px-3 text-xs">
-            Owner
-          </ToggleGroupItem>
-          <ToggleGroupItem value="signed-out" className="rounded-full px-3 text-xs">
-            Signed out
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <Kbd className="hidden md:inline-flex">/</Kbd>
       </div>
 
       <Search open={searchOpen} onOpenChange={setSearchOpen} />

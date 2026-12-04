@@ -10,14 +10,14 @@ Single tenant. Public reads, sign-in required for actions (submit, save, review,
 - [x] Convex login + dev deployment linked (`npx convex dev`)
 
 ## Phase 1 — Foundation: auth, schema, profiles, categories
-- [ ] `convex/schema.ts` for the full data model (profiles, categories, artifacts, visits, reviews, reports, tasteScores, folders, saves, boardSnapshots)
-- [ ] `convex/auth.config.ts` for WorkOS JWTs; `WORKOS_CLIENT_ID` set on Convex
-- [ ] `AuthKitProvider` → `ConvexProviderWithAuthKit` in `main.tsx`; `/callback` route
-- [ ] Shared auth helpers (`getViewer`, `requireMember`, `requireOwner`), banned users blocked
-- [ ] Profile auto-created on first sign-in (handle, name, avatar from WorkOS); owner = `OWNER_EMAIL` Convex env
-- [ ] Categories seeded (the spec's starting list is config, not demo data) via idempotent internal mutation
-- [ ] Session component reads the real viewer; sign-in dialog launches AuthKit; app-wide error boundary → Sonner
-- [ ] Remove prototype map (`/screens`, Index.tsx) and demo variant routes
+- [x] `convex/schema.ts` for the full data model (profiles, categories, artifacts, visits, reviews, reports, tasteScores, folders, saves, boardSnapshots)
+- [x] `convex/auth.config.ts` for WorkOS JWTs; `WORKOS_CLIENT_ID` set on Convex
+- [x] `AuthKitProvider` → `ConvexProviderWithAuthKit` in `main.tsx`; `/callback` route
+- [x] Shared auth helpers (`getViewer`, `requireMember`, `requireOwner`), banned users blocked
+- [x] Profile auto-created on first sign-in (handle, name, avatar from WorkOS); owner = `OWNER_EMAIL` Convex env
+- [x] Categories seeded (the spec's starting list is config, not demo data) via idempotent internal mutation
+- [x] Session component reads the real viewer; sign-in dialog launches AuthKit; app-wide error boundary → Sonner
+- [x] Remove prototype map (`/screens`, Index.tsx) and demo variant routes
 
 ## Phase 2 — Artifacts, profiles, artifact page
 - [ ] Submit / edit / delete artifact (owner of artifact only), cover upload to Convex storage

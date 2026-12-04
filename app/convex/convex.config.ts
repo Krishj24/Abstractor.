@@ -1,0 +1,16 @@
+import { defineApp } from "convex/server"
+import { v } from "convex/values"
+
+// Typed deployment env vars (read them via `env` from ./_generated/server).
+const app = defineApp({
+  env: {
+    // WorkOS AuthKit client id: the JWT audience / issuer suffix.
+    WORKOS_CLIENT_ID: v.string(),
+    // Server-side WorkOS key: used to read a signed-in user's verified email and name.
+    WORKOS_API_KEY: v.optional(v.string()),
+    // Whoever signs in with this (verified) email becomes the owner.
+    OWNER_EMAIL: v.optional(v.string()),
+  },
+})
+
+export default app

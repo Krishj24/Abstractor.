@@ -1,0 +1,32 @@
+import { v } from "convex/values"
+import { query } from "./_generated/server"
+import { folderColor } from "./lib/validators"
+
+/** Public: the category list in the owner's order. Small, owner-managed table. */
+export const list = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      _id: v.id("categories"),
+      name: v.string(),
+      slug: v.string(),
+      color: folderColor,
+      sortOrder: v.number(),
+      neighbours: v.array(v.id("categories")),
+    })
+  ),
+  handler: async (ctx) => {
+    const rows = await ctx.db
+      .query("categories")
+      .withIndex("by_sortOrder")
+      .take(200)
+    return rows.map(({ _id, name, slug, color, sortOrder, neighbours }) => ({
+      _id,
+      name,
+      slug,
+      color,
+      sortOrder,
+      neighbours,
+    }))
+  },
+})

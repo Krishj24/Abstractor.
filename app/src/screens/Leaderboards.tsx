@@ -47,10 +47,10 @@ function Spotlight({ row, tab }: { row: BoardRow; tab: Tab }) {
   )
 }
 
-export default function Leaderboards({ variant = "default" }: { variant?: "default" | "long" | "quiet" }) {
-  const [tab, setTab] = React.useState<Tab>(variant === "quiet" ? "rising" : "weekly")
-  const [category, setCategory] = React.useState<CategoryId | "all">(variant === "quiet" ? "office" : "all")
-  const [showAll, setShowAll] = React.useState(variant === "long")
+export default function Leaderboards() {
+  const [tab, setTab] = React.useState<Tab>("weekly")
+  const [category, setCategory] = React.useState<CategoryId | "all">("all")
+  const [showAll, setShowAll] = React.useState(false)
 
   const rows = tab === "creators" ? [] : board(tab, category)
   const creators = tab === "creators" ? creatorBoard(category) : []

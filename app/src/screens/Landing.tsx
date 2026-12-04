@@ -86,7 +86,7 @@ function PullArrow({ onLaunch }: { onLaunch: () => void }) {
 
 export default function Landing() {
   const navigate = useNavigate()
-  const { requireSignIn, setViewAs, viewAs } = useSession()
+  const { requireSignIn, signIn, viewAs } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
 
   // Each tile sits at its own angle on a ring that is itself turning, so "up" inside a
@@ -120,7 +120,7 @@ export default function Landing() {
               <Button variant="ghost" size="sm" className="rounded-full" onClick={() => requireSignIn("join Abstractor")}>
                 Join
               </Button>
-              <Button variant="outline" size="sm" className="rounded-full" onClick={() => setViewAs("owner")}>
+              <Button variant="outline" size="sm" className="rounded-full" onClick={() => signIn()}>
                 Log in
               </Button>
             </>

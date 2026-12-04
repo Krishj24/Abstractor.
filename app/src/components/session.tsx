@@ -1,42 +1,101 @@
 import * as React from "react"
+import { useAuth } from "@workos-inc/authkit-react"
+import { useAction, useConvexAuth, useQuery } from "convex/react"
+import { toast } from "sonner"
+import { api } from "../../convex/_generated/api"
 import { SignInDialog } from "@/components/SignInDialog"
-import { CURRENT_USER_HANDLE } from "@/mock-data"
+import { toastError } from "@/lib/errors"
 
-// Prototype-only: who are we looking at the app as? The real app reads this from auth.
+// Who is using the app: the WorkOS session (auth) + their Convex profile (role, status).
 
-export type ViewAs = "owner" | "signed-out"
+export type Viewer = NonNullable<typeof api.profiles.me._returnType>
+export type ViewAs = "owner" | "member" | "signed-out"
+
+/** sessionStorage key for "where to go after the AuthKit redirect". */
+export const RETURN_TO_KEY = "abstractor:returnTo"
 
 type SessionState = {
+  /** True while auth or the profile is still loading. */
+  isLoading: boolean
+  /** The signed-in person's profile, or null when signed out (or still loading). */
+  viewer: Viewer | null
+  /** Derived role view; "signed-out" while loading too. */
   viewAs: ViewAs
-  setViewAs: (v: ViewAs) => void
+  /** The signed-in person's handle, or null. */
   me: string | null
-  /** Run `action` if signed in, otherwise ask them to sign in. */
+  isOwner: boolean
+  /** Run `action` if signed in (and not banned), otherwise ask them to sign in. */
   requireSignIn: (reason: string, action?: () => void) => void
+  signIn: () => void
+  signUp: () => void
+  signOut: () => void
 }
 
 const SessionContext = React.createContext<SessionState | null>(null)
 
-export function SessionProvider({ children }: { children: React.ReactNode }) {
-  const [viewAs, setViewAs] = React.useState<ViewAs>("owner")
-  const [prompt, setPrompt] = React.useState<string | null>(null)
+const currentPath = () => window.location.pathname + window.location.search
 
-  const value = React.useMemo<SessionState>(
-    () => ({
-      viewAs,
-      setViewAs,
-      me: viewAs === "signed-out" ? null : CURRENT_USER_HANDLE,
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const auth = useAuth()
+  const { isLoading: convexAuthLoading, isAuthenticated } = useConvexAuth()
+  const viewer = useQuery(api.profiles.me, isAuthenticated ? {} : "skip")
+  const ensure = useAction(api.profiles.ensure)
+  const [prompt, setPrompt] = React.useState<string | null>(null)
+  const ensured = React.useRef<string | null>(null)
+
+  // Create/refresh the profile once per signed-in session.
+  const userId = auth.user?.id ?? null
+  React.useEffect(() => {
+    if (!isAuthenticated || !userId || ensured.current === userId) return
+    ensured.current = userId
+    ensure().catch((err) => {
+      ensured.current = null
+      toastError(err)
+    })
+  }, [isAuthenticated, userId, ensure])
+
+  const isLoading =
+    auth.isLoading || convexAuthLoading || (isAuthenticated && !viewer)
+  const signedIn = isAuthenticated && !!viewer
+
+  const value = React.useMemo<SessionState>(() => {
+    const v = signedIn ? viewer! : null
+    const signIn = () =>
+      void auth.signIn({ state: { returnTo: currentPath() } }).catch(toastError)
+    const signUp = () =>
+      void auth.signUp({ state: { returnTo: currentPath() } }).catch(toastError)
+    return {
+      isLoading,
+      viewer: v,
+      viewAs: v ? (v.role === "owner" ? "owner" : "member") : "signed-out",
+      me: v?.handle ?? null,
+      isOwner: v?.role === "owner" && v.status === "active",
       requireSignIn: (reason, action) => {
-        if (viewAs === "signed-out") setPrompt(reason)
-        else action?.()
+        if (!v) {
+          if (isLoading && isAuthenticated) return // profile still arriving
+          setPrompt(reason)
+        } else if (v.status === "banned") {
+          toast.error("Your account has been suspended.")
+        } else {
+          action?.()
+        }
       },
-    }),
-    [viewAs]
-  )
+      signIn,
+      signUp,
+      signOut: () => auth.signOut({ returnTo: window.location.origin }),
+    }
+  }, [auth, viewer, signedIn, isLoading, isAuthenticated])
 
   return (
     <SessionContext.Provider value={value}>
       {children}
-      <SignInDialog open={prompt !== null} onOpenChange={(o) => !o && setPrompt(null)} reason={prompt ?? ""} />
+      <SignInDialog
+        open={prompt !== null}
+        onOpenChange={(o) => !o && setPrompt(null)}
+        reason={prompt ?? ""}
+        onSignIn={value.signIn}
+        onSignUp={value.signUp}
+      />
     </SessionContext.Provider>
   )
 }

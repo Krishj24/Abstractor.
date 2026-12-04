@@ -1,0 +1,183 @@
+import { defineSchema, defineTable } from "convex/server"
+import { v } from "convex/values"
+import {
+  artifactStatus,
+  board,
+  cover,
+  folderColor,
+  links,
+  profileStatus,
+  reportReason,
+  reportStatus,
+  role,
+} from "./lib/validators"
+
+// The whole Abstractor data model (spec.md › Data model). Single tenant.
+// Day strings are UTC "YYYY-MM-DD". Timestamps are ms since epoch.
+
+export default defineSchema({
+  /** A person. Created on first sign-in from the WorkOS identity. */
+  profiles: defineTable({
+    tokenIdentifier: v.string(), // ctx.auth identity.tokenIdentifier
+    workosId: v.string(), // identity.subject (WorkOS user id)
+    handle: v.string(), // unique, URL-safe (/u/:handle)
+    name: v.string(),
+    email: v.optional(v.string()),
+    avatarUrl: v.optional(v.string()),
+    hue: v.number(), // avatar tint for the generated fallback avatar
+    bio: v.string(),
+    links,
+    role,
+    status: profileStatus,
+  })
+    .index("by_tokenIdentifier", ["tokenIdentifier"])
+    .index("by_handle", ["handle"])
+    .index("by_status", ["status"])
+    .searchIndex("search_name", {
+      searchField: "name",
+      filterFields: ["status"],
+    }),
+
+  /** Owner-managed list. `slug` matches the prototype's CategoryId. */
+  categories: defineTable({
+    name: v.string(),
+    slug: v.string(),
+    color: folderColor,
+    sortOrder: v.number(),
+    /** Neighbouring categories, for the feed's "in between" slice and Drift. */
+    neighbours: v.array(v.id("categories")),
+  })
+    .index("by_sortOrder", ["sortOrder"])
+    .index("by_slug", ["slug"]),
+
+  artifacts: defineTable({
+    creatorId: v.id("profiles"),
+    url: v.string(),
+    title: v.string(),
+    pitch: v.string(),
+    categoryId: v.id("categories"),
+    /** Uploaded cover image, if any. Read via ctx.storage.getUrl. */
+    coverStorageId: v.optional(v.id("_storage")),
+    /** Generated cover art (also gives the uploaded image its aspect). */
+    cover,
+    embeddable: v.boolean(),
+    status: artifactStatus,
+    /** Hidden by 5 distinct reporters (not by the owner). */
+    autoHidden: v.boolean(),
+    postedAt: v.number(),
+    updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
+    // Denormalised counters.
+    reviewCount: v.number(),
+    starSum: v.number(),
+    openReportCount: v.number(), // distinct open reporters
+  })
+    .index("by_status_and_postedAt", ["status", "postedAt"])
+    .index("by_categoryId_and_status_and_postedAt", [
+      "categoryId",
+      "status",
+      "postedAt",
+    ])
+    .index("by_creatorId_and_status", ["creatorId", "status"])
+    .index("by_status_and_autoHidden", ["status", "autoHidden"])
+    .searchIndex("search_title", {
+      searchField: "title",
+      filterFields: ["status", "categoryId"],
+    }),
+
+  /** One row per visitor per artifact per day. Creators' own visits are never recorded. */
+  visits: defineTable({
+    artifactId: v.id("artifacts"),
+    categoryId: v.id("categories"), // denormalised for per-category boards
+    /** "p:<profileId>" for a signed-in person, "d:<deviceId>" for a signed-out device. */
+    visitorKey: v.string(),
+    day: v.string(),
+    timeSpentMs: v.number(),
+    /** Seen this artifact on an earlier day. */
+    returning: v.boolean(),
+  })
+    .index("by_artifactId_and_visitorKey_and_day", [
+      "artifactId",
+      "visitorKey",
+      "day",
+    ])
+    .index("by_artifactId_and_day", ["artifactId", "day"])
+    .index("by_day", ["day"])
+    .index("by_visitorKey_and_day", ["visitorKey", "day"]),
+
+  /** At most one per person per artifact (editable). */
+  reviews: defineTable({
+    artifactId: v.id("artifacts"),
+    reviewerId: v.id("profiles"),
+    stars: v.number(), // 1–5
+    note: v.string(),
+    updatedAt: v.number(),
+  })
+    .index("by_artifactId_and_reviewerId", ["artifactId", "reviewerId"])
+    .index("by_artifactId_and_updatedAt", ["artifactId", "updatedAt"])
+    .index("by_reviewerId", ["reviewerId"])
+    .index("by_updatedAt", ["updatedAt"]),
+
+  reports: defineTable({
+    artifactId: v.id("artifacts"),
+    reporterId: v.id("profiles"),
+    reason: reportReason,
+    status: reportStatus,
+    resolvedAt: v.optional(v.number()),
+    resolvedBy: v.optional(v.id("profiles")),
+  })
+    .index("by_status", ["status"])
+    .index("by_artifactId_and_status", ["artifactId", "status"])
+    .index("by_artifactId_and_reporterId", ["artifactId", "reporterId"]),
+
+  /** Plain per-category taste score for a person or a signed-out device. */
+  tasteScores: defineTable({
+    /** "p:<profileId>" or "d:<deviceId>" (same keys as visits.visitorKey). */
+    ownerKey: v.string(),
+    categoryId: v.id("categories"),
+    score: v.number(),
+  }).index("by_ownerKey_and_categoryId", ["ownerKey", "categoryId"]),
+
+  /** Private to the owner. Every person has one undeletable "Saved" folder (isDefault). */
+  folders: defineTable({
+    ownerId: v.id("profiles"),
+    name: v.string(),
+    color: folderColor,
+    isDefault: v.boolean(),
+    updatedAt: v.number(),
+  })
+    .index("by_ownerId_and_updatedAt", ["ownerId", "updatedAt"])
+    .index("by_ownerId_and_isDefault", ["ownerId", "isDefault"]),
+
+  saves: defineTable({
+    folderId: v.id("folders"),
+    artifactId: v.id("artifacts"),
+    ownerId: v.id("profiles"),
+    savedAt: v.number(),
+  })
+    .index("by_folderId_and_savedAt", ["folderId", "savedAt"])
+    .index("by_folderId_and_artifactId", ["folderId", "artifactId"])
+    .index("by_ownerId_and_artifactId", ["ownerId", "artifactId"])
+    .index("by_artifactId", ["artifactId"]),
+
+  /** Daily board ranks, one row per ranked entry, for "movement since last period". */
+  boardSnapshots: defineTable({
+    board,
+    /** null = overall board. */
+    categoryId: v.union(v.id("categories"), v.null()),
+    day: v.string(),
+    rank: v.number(),
+    score: v.number(),
+    /** Set for rising/weekly/monthly boards. */
+    artifactId: v.optional(v.id("artifacts")),
+    /** Set for the creators board. */
+    creatorId: v.optional(v.id("profiles")),
+  })
+    .index("by_board_and_categoryId_and_day_and_rank", [
+      "board",
+      "categoryId",
+      "day",
+      "rank",
+    ])
+    .index("by_day", ["day"]),
+})
