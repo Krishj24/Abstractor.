@@ -40,6 +40,7 @@ type Avatar =
 
 function ProfileCard({ me }: { me: Viewer }) {
   const [name, setName] = React.useState(me.name)
+  const [handle, setHandle] = React.useState(me.handle)
   const [bio, setBio] = React.useState(me.bio)
   const [links, setLinks] = React.useState({ github: me.links.github ?? "", x: me.links.x ?? "", site: me.links.site ?? "" })
   const [avatar, setAvatar] = React.useState<Avatar>({ kind: "keep" })
@@ -49,6 +50,7 @@ function ProfileCard({ me }: { me: Viewer }) {
   const fileRef = React.useRef<HTMLInputElement>(null)
   const generateUploadUrl = useMutation(api.artifacts.generateUploadUrl)
   const updateMine = useMutation(api.profiles.updateMine)
+  const changeHandle = useMutation(api.profiles.changeHandle)
 
   const shownAvatarUrl =
     avatar.kind === "keep" ? me.avatarUrl : avatar.kind === "upload" ? avatar.preview : avatar.kind === "url" ? avatar.url : null
@@ -71,6 +73,12 @@ function ProfileCard({ me }: { me: Viewer }) {
 
   const save = async () => {
     setSaving(true)
+    const nextHandle = handle.trim().replace(/^@/, "").toLowerCase()
+    if (nextHandle !== me.handle) {
+      const res = await run(() => changeHandle({ handle: nextHandle }))
+      if (!res) return setSaving(false)
+      setHandle(res.handle)
+    }
     const ok = await run(() =>
       updateMine({
         name,
@@ -130,8 +138,17 @@ function ProfileCard({ me }: { me: Viewer }) {
           </Field>
           <Field>
             <FieldLabel htmlFor="handle">Handle</FieldLabel>
-            <Input id="handle" defaultValue={me.handle} disabled />
-            <FieldDescription>Handles can't change — links to your profile would break.</FieldDescription>
+            <Input
+              id="handle"
+              value={handle}
+              maxLength={25}
+              autoCapitalize="none"
+              spellCheck={false}
+              onChange={(e) => setHandle(e.target.value)}
+            />
+            <FieldDescription>
+              Your @username and profile link (/u/{handle.trim().replace(/^@/, "").toLowerCase() || "…"}). Changing it breaks old links to your profile.
+            </FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="bio">One-line bio</FieldLabel>

@@ -355,6 +355,37 @@ export const updateMine = mutation({
   },
 })
 
+const HANDLE_RE = /^[a-z0-9](?:[a-z0-9-]{0,22}[a-z0-9])$/
+
+/**
+ * Member: change my handle (the @username in /u/:handle). Handles are only stored on the
+ * profile and always joined at read time, so nothing else needs rewriting; old profile
+ * links stop working though.
+ */
+export const changeHandle = mutation({
+  args: { handle: v.string() },
+  returns: v.object({ handle: v.string() }),
+  handler: async (ctx, args) => {
+    const viewer = await requireMember(ctx)
+    const handle = args.handle.trim().replace(/^@/, "").toLowerCase()
+    if (handle === viewer.handle) return { handle }
+    if (!HANDLE_RE.test(handle))
+      fail(
+        "INVALID",
+        "Use 2–24 letters, numbers or hyphens, starting and ending with a letter or number."
+      )
+    if (RESERVED_HANDLES.has(handle))
+      fail("INVALID", "That handle is reserved. Pick another.")
+    const taken = await ctx.db
+      .query("profiles")
+      .withIndex("by_handle", (q) => q.eq("handle", handle))
+      .unique()
+    if (taken) fail("INVALID", "That handle is already taken.")
+    await ctx.db.patch(viewer._id, { handle })
+    return { handle }
+  },
+})
+
 /** Internal: keep the profile's email in step after a confirmed WorkOS email change. */
 export const setEmail = internalMutation({
   args: { profileId: v.id("profiles"), email: v.string() },
