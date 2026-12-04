@@ -1,6 +1,9 @@
 import { cn } from "@/lib/utils"
 import { ArtifactCover } from "@/components/ArtifactCover"
-import type { Artifact, FolderColor } from "@/mock-data"
+import { type ArtifactLike, toArtifactView } from "@/lib/artifact-view"
+import type { FolderColor } from "../../convex/lib/validators"
+
+export type { FolderColor }
 
 // A chunky paper folder with artifact covers poking out of the top.
 // Used for category browsing and for people's own folders of saves.
@@ -19,6 +22,9 @@ export const folderClass: Record<FolderColor, { front: string; back: string; tex
   white: { front: "bg-folder-white", back: "bg-muted", text: "text-ink" },
 }
 
+/** The folder/category palette, in picker order. */
+export const folderColors = Object.keys(folderClass) as FolderColor[]
+
 const peek = [
   "left-[10%] -rotate-12",
   "left-[34%] rotate-3 -translate-y-[10%]",
@@ -33,7 +39,7 @@ export function FolderArt({
   active = false,
 }: {
   color: FolderColor
-  covers: Artifact[]
+  covers: ArtifactLike[]
   count?: number
   className?: string
   active?: boolean
@@ -48,7 +54,7 @@ export function FolderArt({
       {/* covers poking out */}
       {covers.slice(0, 3).map((a, i) => (
         <div
-          key={a.id}
+          key={toArtifactView(a).id}
           className={cn(
             "absolute top-[6%] w-[34%] transition-transform duration-500 ease-out group-hover/folder:-translate-y-[18%]",
             peek[i],

@@ -1,5 +1,6 @@
 import * as React from "react"
 import { toast } from "sonner"
+import { useMutation, useQuery } from "convex/react"
 import { BookmarkIcon, CheckIcon, FolderPlusIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,9 +14,16 @@ import {
 } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import { folderClass } from "@/components/Folder"
+import { folderClass, folderColors } from "@/components/Folder"
 import { useSession } from "@/components/session"
-import { myFolders } from "@/mock-data"
+import { run } from "@/lib/errors"
+import { api } from "../../convex/_generated/api"
+
+/** New folders made from the picker get a random colour (not white, which is "Saved"'s). */
+const randomColor = () => {
+  const palette = folderColors.filter((c) => c !== "white")
+  return palette[Math.floor(Math.random() * palette.length)]
+}
 
 /** Save an artifact into one or more of your folders. */
 export function SaveButton({
@@ -27,27 +35,43 @@ export function SaveButton({
   variant?: "pill" | "icon"
   className?: string
 }) {
-  const { requireSignIn } = useSession()
+  const { requireSignIn, viewer } = useSession()
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
-  const [inFolders, setInFolders] = React.useState(
-    () => new Set(myFolders.filter((f) => f.artifactIds.includes(artifact.id)).map((f) => f.id))
-  )
-  const [extra, setExtra] = React.useState<{ id: string; name: string }[]>([])
-  const saved = inFolders.size > 0
+  // One shared subscription for every card's fill state; the folder lists load when the picker opens.
+  const mySaves = useQuery(api.saves.mine, viewer ? {} : "skip")
+  const folders = useQuery(api.folders.mine, viewer && open ? {} : "skip")
+  const inFolderIds = useQuery(api.saves.forArtifact, viewer && open ? { artifactId: artifact.id } : "skip")
+  const setFolders = useMutation(api.saves.setFolders).withOptimisticUpdate((store, args) => {
+    const current = store.getQuery(api.saves.forArtifact, { artifactId: args.artifactId })
+    if (current !== undefined)
+      store.setQuery(api.saves.forArtifact, { artifactId: args.artifactId }, args.folderIds as typeof current)
+  })
+  const createFolderAndSave = useMutation(api.saves.createFolderAndSave)
 
-  const toggle = (id: string, name: string) => {
-    setInFolders((s) => {
-      const next = new Set(s)
-      if (next.has(id)) {
-        next.delete(id)
-        toast(`Removed from ${name}`)
-      } else {
-        next.add(id)
-        toast(`Saved to ${name}`)
-      }
-      return next
-    })
+  const savedCount = mySaves?.find((s) => s.artifactId === artifact.id)?.folderCount ?? 0
+  const inFolders = new Set<string>(inFolderIds ?? [])
+  const count = inFolderIds ? inFolders.size : savedCount
+  const saved = count > 0
+
+  const toggle = async (id: string, name: string) => {
+    if (!inFolderIds) return
+    const next = new Set(inFolders)
+    const removing = next.has(id)
+    if (removing) next.delete(id)
+    else next.add(id)
+    const ok = await run(() => setFolders({ artifactId: artifact.id, folderIds: [...next] }).then(() => true))
+    if (ok) toast(removing ? `Removed from ${name}` : `Saved to ${name}`)
+  }
+
+  const createAndSave = async (name: string) => {
+    const ok = await run(() =>
+      createFolderAndSave({ artifactId: artifact.id, name, color: randomColor() }).then(() => true)
+    )
+    if (ok) {
+      toast(`Saved to ${name.trim()}`)
+      setQuery("")
+    }
   }
 
   const trigger =
@@ -63,7 +87,7 @@ export function SaveButton({
     ) : (
       <Button variant={saved ? "default" : "outline"} className={cn("rounded-full", className)}>
         <BookmarkIcon className={cn(saved && "fill-current")} />
-        {saved ? `Saved · ${inFolders.size} folder${inFolders.size === 1 ? "" : "s"}` : "Save"}
+        {saved ? `Saved · ${count} folder${count === 1 ? "" : "s"}` : "Save"}
       </Button>
     )
 
@@ -82,28 +106,23 @@ export function SaveButton({
         <Command>
           <CommandInput placeholder="Find or name a folder" value={query} onValueChange={setQuery} />
           <CommandList>
-            <CommandEmpty>No folder called that.</CommandEmpty>
+            <CommandEmpty>{folders === undefined ? "Loading folders…" : "No folder called that."}</CommandEmpty>
             <CommandGroup heading={`Save ${artifact.title} to…`}>
-              {[...myFolders, ...extra.map((e) => ({ ...e, color: "white" as const }))].map((f) => (
-                <CommandItem key={f.id} value={f.name} onSelect={() => toggle(f.id, f.name)}>
+              {(folders ?? []).map((f) => (
+                <CommandItem key={f._id} value={f.name} onSelect={() => void toggle(f._id, f.name)}>
                   <span className={cn("size-4 rounded-md ring-1 ring-border", folderClass[f.color].front)} />
                   {f.name}
-                  {inFolders.has(f.id) && <CheckIcon className="ml-auto" />}
+                  {inFolders.has(f._id) && <CheckIcon className="ml-auto" />}
                 </CommandItem>
               ))}
             </CommandGroup>
-            {query && !myFolders.some((f) => f.name.toLowerCase() === query.toLowerCase()) && (
+            {query.trim() && folders && !folders.some((f) => f.name.toLowerCase() === query.trim().toLowerCase()) && (
               <>
                 <CommandSeparator />
                 <CommandGroup>
                   <CommandItem
                     value={`new ${query}`}
-                    onSelect={() => {
-                      const id = `new-${Date.now()}`
-                      setExtra((x) => [...x, { id, name: query }])
-                      toggle(id, query)
-                      setQuery("")
-                    }}
+                    onSelect={() => void createAndSave(query)}
                   >
                     <FolderPlusIcon />
                     New folder “{query}”

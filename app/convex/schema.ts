@@ -158,7 +158,9 @@ export default defineSchema({
     .index("by_folderId_and_savedAt", ["folderId", "savedAt"])
     .index("by_folderId_and_artifactId", ["folderId", "artifactId"])
     .index("by_ownerId_and_artifactId", ["ownerId", "artifactId"])
-    .index("by_artifactId", ["artifactId"]),
+    // Scoring (Phase 5): distinct (ownerId, artifactId) saves in a savedAt window.
+    .index("by_artifactId_and_savedAt", ["artifactId", "savedAt"])
+    .index("by_savedAt", ["savedAt"]),
 
   /** Daily board ranks, one row per ranked entry, for "movement since last period". */
   boardSnapshots: defineTable({

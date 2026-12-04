@@ -1,7 +1,9 @@
 import * as React from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
+import { useMutation, useQuery } from "convex/react"
 import { FolderPlusIcon } from "lucide-react"
+import { api } from "../../convex/_generated/api"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -12,14 +14,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
-import { FolderArt, folderClass } from "@/components/Folder"
+import { type FolderColor, FolderArt, folderClass, folderColors } from "@/components/Folder"
 import { HandNote, Headline } from "@/components/gallery-bits"
+import { useSession } from "@/components/session"
 import { relativeDate } from "@/lib/gallery"
-import { type FolderColor, artifactById, folderColors, myFolders } from "@/mock-data"
+import { run } from "@/lib/errors"
 
 export function ColorPicker({ value, onChange }: { value: FolderColor; onChange: (c: FolderColor) => void }) {
   return (
@@ -45,6 +50,17 @@ function NewFolderDialog() {
   const [open, setOpen] = React.useState(false)
   const [name, setName] = React.useState("")
   const [color, setColor] = React.useState<FolderColor>("violet")
+  const [busy, setBusy] = React.useState(false)
+  const create = useMutation(api.folders.create)
+  const submit = async () => {
+    setBusy(true)
+    const id = await run(() => create({ name, color }))
+    setBusy(false)
+    if (!id) return
+    setOpen(false)
+    toast(`“${name.trim()}” created`)
+    setName("")
+  }
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -74,12 +90,8 @@ function NewFolderDialog() {
         <DialogFooter>
           <Button
             className="rounded-full"
-            disabled={!name}
-            onClick={() => {
-              setOpen(false)
-              toast(`“${name}” created`)
-              setName("")
-            }}
+            disabled={!name.trim() || busy}
+            onClick={() => void submit()}
           >
             Create folder
           </Button>
@@ -90,7 +102,29 @@ function NewFolderDialog() {
 }
 
 export default function Folders() {
-  const total = new Set(myFolders.flatMap((f) => f.artifactIds)).size
+  const { viewer, isLoading, signIn } = useSession()
+  const folders = useQuery(api.folders.mine, viewer ? {} : "skip")
+
+  if (!viewer && !isLoading) {
+    return (
+      <Empty className="min-h-[50vh]">
+        <EmptyHeader>
+          <EmptyTitle>Your folders live here.</EmptyTitle>
+          <EmptyDescription>Sign in to save things you don't want to lose. Only you can see your folders.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent className="flex-row justify-center">
+          <Button className="rounded-full" onClick={signIn}>
+            Sign in
+          </Button>
+          <Button variant="outline" className="rounded-full" asChild>
+            <Link to="/feed">Browse the gallery</Link>
+          </Button>
+        </EmptyContent>
+      </Empty>
+    )
+  }
+
+  const total = new Set((folders ?? []).flatMap((f) => f.artifactIds)).size
   return (
     <div className="mx-auto max-w-6xl space-y-14">
       <div className="flex flex-wrap items-end justify-between gap-6">
@@ -104,21 +138,20 @@ export default function Folders() {
       </div>
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 lg:grid-cols-4">
-        {myFolders.map((f) => {
-          const covers = f.artifactIds.map((id) => artifactById(id)!).filter(Boolean)
-          return (
-            <Link key={f.id} to={`/folders/${f.id}`} className="flex flex-col gap-3">
-              <FolderArt color={f.color} covers={covers} />
-              <div className="px-1">
-                <p className="text-lg font-semibold tracking-tight">{f.name}</p>
-                <p className="font-mono text-xs text-muted-foreground uppercase">
-                  {f.artifactIds.length} saved · {relativeDate(f.updated)}
-                </p>
-              </div>
-            </Link>
-          )
-        })}
-        <NewFolderDialog />
+        {folders == null
+          ? Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="aspect-[6/5] rounded-3xl" />)
+          : folders.map((f) => (
+              <Link key={f._id} to={`/folders/${f._id}`} className="flex flex-col gap-3">
+                <FolderArt color={f.color} covers={f.covers} />
+                <div className="px-1">
+                  <p className="text-lg font-semibold tracking-tight">{f.name}</p>
+                  <p className="font-mono text-xs text-muted-foreground uppercase">
+                    {f.count} saved · {relativeDate(f.updatedAt)}
+                  </p>
+                </div>
+              </Link>
+            ))}
+        {folders != null && <NewFolderDialog />}
       </div>
     </div>
   )

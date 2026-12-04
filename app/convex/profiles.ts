@@ -9,6 +9,7 @@ import {
   type MutationCtx,
 } from "./_generated/server"
 import { fail, getViewer } from "./lib/auth"
+import { ensureDefaultFolder } from "./lib/folders"
 import { links, profileStatus, role } from "./lib/validators"
 
 const viewerValidator = v.object({
@@ -240,6 +241,8 @@ export const upsertViewer = internalMutation({
         patch.avatarUrl = args.avatarUrl
       if (isOwnerEmail && existing.role !== "owner") patch.role = "owner"
       if (Object.keys(patch).length > 0) await ctx.db.patch(existing._id, patch)
+      // Everyone has a "Saved" folder (also created lazily by folder/save writes).
+      await ensureDefaultFolder(ctx, existing._id)
       return existing._id
     }
 
@@ -248,7 +251,7 @@ export const upsertViewer = internalMutation({
       ctx,
       args.name?.trim() || email?.split("@")[0] || "maker"
     )
-    return await ctx.db.insert("profiles", {
+    const profileId = await ctx.db.insert("profiles", {
       tokenIdentifier: identity.tokenIdentifier,
       workosId: identity.subject,
       handle,
@@ -261,5 +264,7 @@ export const upsertViewer = internalMutation({
       role: isOwnerEmail ? "owner" : "member",
       status: "active",
     })
+    await ensureDefaultFolder(ctx, profileId)
+    return profileId
   },
 })

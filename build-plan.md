@@ -33,8 +33,8 @@ Single tenant. Public reads, sign-in required for actions (submit, save, review,
 - [ ] Empty state "Nothing here yet. Be the first to post."
 
 ## Phase 4 — Folders and saves
-- [ ] Default "Saved" folder per person (undeletable, unrenamable)
-- [ ] Folders list, folder page (rename, recolour, delete → orphans move to Saved), save picker
+- [x] Default "Saved" folder per person (undeletable, unrenamable)
+- [x] Folders list, folder page (rename, recolour, delete → orphans move to Saved), save picker
 
 ## Phase 5 — Reviews, reports, scoring, leaderboards
 - [ ] Reviews (1 per person per artifact, editable, not on own artifact); average only from 3 reviews
