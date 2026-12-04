@@ -41,7 +41,7 @@ function PullArrow({ onLaunch }: { onLaunch: () => void }) {
   const springBack = () => animate(x, 0, { type: "spring", stiffness: 520, damping: 16 })
 
   return (
-    <div className="absolute right-6 bottom-24 z-10 flex flex-row-reverse items-center gap-3 md:top-1/2 md:right-10 md:bottom-auto md:-translate-y-1/2 md:flex-col md:gap-0">
+    <div className="absolute right-[5.25rem] bottom-7 z-10 flex flex-row-reverse items-center gap-3 md:top-1/2 md:right-10 md:bottom-auto md:-translate-y-1/2 md:flex-col md:gap-0">
       <div className="relative size-16 md:size-20">
         <motion.div
           aria-hidden
@@ -150,11 +150,12 @@ export default function Landing() {
       {/* The ring stops turning only while a tile is under the cursor (or focused). */}
       <div
         ref={ringRef}
-        className="absolute top-[60%] left-1/2 size-[calc(var(--ring-r)*2)] animate-ring has-[a:focus-visible]:animate-ring-paused has-[a:hover]:animate-ring-paused"
-        // Radius is capped by width and by height: the centre sits at 60% of the page,
-        // so the top tile should clear the header (~7.5rem). It never shrinks below
-        // 320px on wide screens, or the tiles would run into the hero text.
-        style={{ "--ring-r": "min(48vw, max(320px, min(440px, calc(0.6 * max(100svh, 640px) - 7.5rem))))" } as React.CSSProperties}
+        className="absolute top-[29%] left-1/2 size-[calc(var(--ring-r)*2)] animate-ring [--ring-r:min(30vw,calc(0.135*max(100svh,640px)))] has-[a:focus-visible]:animate-ring-paused has-[a:hover]:animate-ring-paused md:top-[60%] md:[--ring-r:min(48vw,max(320px,min(440px,calc(0.6*max(100svh,640px)_-_7.5rem))))]"
+        // Phones: a small ring in the empty space above the copy, with every other tile
+        // dropped so the rest have room. From md up the radius is capped by width and by
+        // height: the centre sits at 60% of the page, so the top tile should clear the
+        // header (~7.5rem), and it never shrinks below 320px or the tiles would run into
+        // the hero text.
       >
         {tiles.map((a, i) => (
           <Link
@@ -162,7 +163,7 @@ export default function Landing() {
             to={`/a/${a._id}`}
             onPointerEnter={(e) => aimLift(e.currentTarget, i)}
             onFocus={(e) => aimLift(e.currentTarget, i)}
-            className="group/tile absolute top-1/2 left-1/2 -mt-10 -ml-10 block size-20 outline-none hover:z-10 focus-visible:z-10 md:-mt-12 md:-ml-12 md:size-24"
+            className="group/tile absolute top-1/2 left-1/2 -mt-[1.625rem] -ml-[1.625rem] block size-[3.25rem] outline-none hover:z-10 focus-visible:z-10 max-md:odd:hidden md:-mt-12 md:-ml-12 md:size-24"
             style={{
               transform: `rotate(${(360 / TILE_COUNT) * i}deg) translateY(calc(var(--ring-r) * -1))`,
             }}
@@ -184,7 +185,7 @@ export default function Landing() {
               className="pointer-events-none absolute top-1/2 left-1/2 size-0"
               style={{ transform: "rotate(var(--unturn, 0rad))" }}
             >
-              <span className="absolute bottom-[5.5rem] left-0 -translate-x-1/2 translate-y-1 rounded-full bg-background/85 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap opacity-0 shadow-lg ring-1 ring-border backdrop-blur transition-[opacity,translate] duration-300 ease-out group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-hover/tile:delay-100 group-focus-visible/tile:translate-y-0 group-focus-visible/tile:opacity-100 group-data-[label-below=true]/tile:top-[2.75rem] group-data-[label-below=true]/tile:bottom-auto md:bottom-[6.25rem] md:group-data-[label-below=true]/tile:bottom-auto">
+              <span className="absolute bottom-[4.25rem] left-0 -translate-x-1/2 translate-y-1 rounded-full bg-background/85 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap opacity-0 shadow-lg ring-1 ring-border backdrop-blur transition-[opacity,translate] duration-300 ease-out group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-hover/tile:delay-100 group-focus-visible/tile:translate-y-0 group-focus-visible/tile:opacity-100 group-data-[label-below=true]/tile:top-[2.75rem] group-data-[label-below=true]/tile:bottom-auto md:bottom-[6.25rem] md:group-data-[label-below=true]/tile:bottom-auto">
                 {a.title}
               </span>
             </div>
@@ -196,8 +197,8 @@ export default function Landing() {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background via-background/80 to-transparent" />
 
       {/* centre copy */}
-      <div className="absolute inset-x-0 top-[56%] z-10 mx-auto flex max-w-md -translate-y-1/2 flex-col items-center px-6 text-center">
-        <p className="mb-4 font-mono text-[0.7rem] tracking-[0.3em] text-muted-foreground uppercase">
+      <div className="absolute inset-x-0 top-[calc(0.425*max(100svh,640px)+3.1rem)] z-10 mx-auto flex max-w-md flex-col md:top-[56%] md:-translate-y-1/2 items-center px-6 text-center">
+        <p className="mb-4 font-mono text-[0.7rem] tracking-[0.2em] md:tracking-[0.3em] text-muted-foreground uppercase">
           A gallery for things people built
         </p>
         <Headline light="Wander" bold="in." className="md:text-8xl" />
@@ -205,7 +206,7 @@ export default function Landing() {
           <span className="md:hidden">Tap a tile to try it.</span>
           <span className="hidden md:inline">Hover a tile to peek. Click to try it.</span>
         </p>
-        <p className="mt-4 text-sm text-balance text-muted-foreground md:text-base">
+        <p className="mt-4 text-sm text-balance text-muted-foreground max-md:[@media(max-height:799px)]:hidden md:text-base">
           Tools, toys, games and gloriously useless experiments from developers and vibe coders. Try them live. Keep the
           ones that stick.
         </p>
@@ -219,7 +220,7 @@ export default function Landing() {
         </div>
       </div>
 
-      <p className="pointer-events-none absolute inset-x-0 bottom-6 z-10 text-center font-mono text-xs text-muted-foreground">
+      <p className="pointer-events-none absolute inset-x-0 bottom-6 z-10 text-center font-mono text-xs text-muted-foreground max-md:hidden">
         © {new Date().getFullYear()} Krish
       </p>
 
