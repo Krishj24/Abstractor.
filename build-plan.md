@@ -1,0 +1,58 @@
+# Abstractor — build plan
+
+Stack: Vite + React (prototype UI, unchanged look) · Convex (DB + functions) · WorkOS AuthKit · deployed on Vercel.
+Single tenant. Public reads, sign-in required for actions (submit, save, review, report). Open self-signup.
+
+## Phase 0 — Setup
+- [x] Git repo at root, prototype baseline commit
+- [x] WorkOS: dev redirect URI `http://localhost:5173/callback`, CORS origin `http://localhost:5173`
+- [x] Install `convex`, `@convex-dev/workos`, `@workos-inc/authkit-react`
+- [x] Convex login + dev deployment linked (`npx convex dev`)
+
+## Phase 1 — Foundation: auth, schema, profiles, categories
+- [ ] `convex/schema.ts` for the full data model (profiles, categories, artifacts, visits, reviews, reports, tasteScores, folders, saves, boardSnapshots)
+- [ ] `convex/auth.config.ts` for WorkOS JWTs; `WORKOS_CLIENT_ID` set on Convex
+- [ ] `AuthKitProvider` → `ConvexProviderWithAuthKit` in `main.tsx`; `/callback` route
+- [ ] Shared auth helpers (`getViewer`, `requireMember`, `requireOwner`), banned users blocked
+- [ ] Profile auto-created on first sign-in (handle, name, avatar from WorkOS); owner = `OWNER_EMAIL` Convex env
+- [ ] Categories seeded (the spec's starting list is config, not demo data) via idempotent internal mutation
+- [ ] Session component reads the real viewer; sign-in dialog launches AuthKit; app-wide error boundary → Sonner
+- [ ] Remove prototype map (`/screens`, Index.tsx) and demo variant routes
+
+## Phase 2 — Artifacts, profiles, artifact page
+- [ ] Submit / edit / delete artifact (owner of artifact only), cover upload to Convex storage
+- [ ] Embeddability check action (X-Frame-Options / CSP frame-ancestors) → `embeddable`
+- [ ] Artifact page: live frame or "Open ↗", creator, category; creator edit/delete
+- [ ] Creator profile: bio, links, artifacts grid (own hidden artifacts visible to self)
+
+## Phase 3 — Feed, visits, taste, search, Drift
+- [ ] Device id for signed-out visitors; visit recording (once per visitor/artifact/day, returning flag, time spent; creators' own ignored)
+- [ ] Taste scores per person/device; merge device → person on sign-in
+- [ ] Home feed 60/30/10 mix, reshuffle, newer/less-seen lean, category folders, search (titles + creator names)
+- [ ] Drift slider using the same mix, category-locked when filtered
+- [ ] Empty state "Nothing here yet. Be the first to post."
+
+## Phase 4 — Folders and saves
+- [ ] Default "Saved" folder per person (undeletable, unrenamable)
+- [ ] Folders list, folder page (rename, recolour, delete → orphans move to Saved), save picker
+
+## Phase 5 — Reviews, reports, scoring, leaderboards
+- [ ] Reviews (1 per person per artifact, editable, not on own artifact); average only from 3 reviews
+- [ ] Reports; 5 distinct reporters auto-hide
+- [ ] Scoring per window; Rising / Weekly / Monthly / Creators boards, overall + per category, movement vs previous period
+- [ ] Daily cron snapshots board ranks for movement; "too little activity" state
+- [ ] Profile shows Creators-board rank overall + strongest category
+
+## Phase 6 — Settings and Admin
+- [ ] Settings: profile edit; email/password changes via WorkOS (Convex actions)
+- [ ] Admin (owner only, server-enforced): reports queue, categories add/rename/reorder, people ban/unban, hidden artifacts restore
+
+## Phase 7 — Sweep
+- [ ] Delete `src/mock-data.ts`
+- [ ] Every exported Convex function checked for auth / intended public read
+- [ ] Empty states, error paths, no raw errors
+- [ ] `npm run build` passes; WorkOS doctor clean
+- [ ] Vercel: build command, env vars, prod redirect URI
+
+## Owner bootstrap (after everything)
+- [ ] Ask for owner email, set `OWNER_EMAIL` on dev Convex, send WorkOS invitation
