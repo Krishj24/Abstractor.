@@ -24,6 +24,8 @@ export default defineSchema({
     name: v.string(),
     email: v.optional(v.string()),
     avatarUrl: v.optional(v.string()),
+    /** Set when avatarUrl points at an uploaded file (so a replaced upload can be deleted). */
+    avatarStorageId: v.optional(v.id("_storage")),
     hue: v.number(), // avatar tint for the generated fallback avatar
     bio: v.string(),
     links,
@@ -64,6 +66,8 @@ export default defineSchema({
     status: artifactStatus,
     /** Hidden by 5 distinct reporters (not by the owner). */
     autoHidden: v.boolean(),
+    /** Hidden because its creator was banned; restored to live on unban. */
+    hiddenByBan: v.optional(v.boolean()),
     postedAt: v.number(),
     updatedAt: v.number(),
     deletedAt: v.optional(v.number()),
@@ -174,6 +178,8 @@ export default defineSchema({
     artifactId: v.optional(v.id("artifacts")),
     /** Set for the creators board. */
     creatorId: v.optional(v.id("profiles")),
+    /** Creators board: how many of their live artifacts (in the category) were counted. */
+    artifactCount: v.optional(v.number()),
   })
     .index("by_board_and_categoryId_and_day_and_rank", [
       "board",
@@ -181,5 +187,13 @@ export default defineSchema({
       "day",
       "rank",
     ])
-    .index("by_day", ["day"]),
+    .index("by_day", ["day"])
+    .index("by_artifactId_and_day", ["artifactId", "day"])
+    .index("by_creatorId_and_day", ["creatorId", "day"]),
+
+  /** One row per UTC day the boards were (re)computed; the latest is what the boards show. */
+  boardRuns: defineTable({
+    day: v.string(),
+    finishedAt: v.number(),
+  }).index("by_day", ["day"]),
 })

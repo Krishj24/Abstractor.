@@ -8,17 +8,24 @@
  * @module
  */
 
+import type * as account from "../account.js";
+import type * as admin from "../admin.js";
 import type * as artifacts from "../artifacts.js";
+import type * as boards from "../boards.js";
 import type * as categories from "../categories.js";
+import type * as crons from "../crons.js";
 import type * as feed from "../feed.js";
 import type * as folders from "../folders.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_cards from "../lib/cards.js";
 import type * as lib_folders from "../lib/folders.js";
 import type * as lib_mix from "../lib/mix.js";
+import type * as lib_scoring from "../lib/scoring.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as lib_visitor from "../lib/visitor.js";
 import type * as profiles from "../profiles.js";
+import type * as reports from "../reports.js";
+import type * as reviews from "../reviews.js";
 import type * as saves from "../saves.js";
 import type * as search from "../search.js";
 import type * as seed from "../seed.js";
@@ -32,17 +39,24 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  account: typeof account;
+  admin: typeof admin;
   artifacts: typeof artifacts;
+  boards: typeof boards;
   categories: typeof categories;
+  crons: typeof crons;
   feed: typeof feed;
   folders: typeof folders;
   "lib/auth": typeof lib_auth;
   "lib/cards": typeof lib_cards;
   "lib/folders": typeof lib_folders;
   "lib/mix": typeof lib_mix;
+  "lib/scoring": typeof lib_scoring;
   "lib/validators": typeof lib_validators;
   "lib/visitor": typeof lib_visitor;
   profiles: typeof profiles;
+  reports: typeof reports;
+  reviews: typeof reviews;
   saves: typeof saves;
   search: typeof search;
   seed: typeof seed;

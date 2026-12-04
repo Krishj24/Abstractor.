@@ -21,6 +21,7 @@ export default function Profile() {
   const { me } = useSession()
   const person = useQuery(api.profiles.getByHandle, { handle })
   const mine = useQuery(api.artifacts.listByCreator, { handle })
+  const ranks = useQuery(api.boards.creatorRank, { handle })
 
   if (person === undefined) {
     return (
@@ -48,8 +49,9 @@ export default function Profile() {
 
   const isMe = me === person.handle
   const links = LINK_LABELS.flatMap(([key, label]) => (person.links[key] ? [{ label, url: person.links[key] }] : []))
-  // Creators-board rank arrives with the boards (Phase 5); until then, unranked.
-  const overall: number | null = null
+  // Creators-board rank (this week); nothing shows while unranked.
+  const overall = ranks?.overall ?? null
+  const best = ranks?.best ?? null
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-12">
@@ -75,13 +77,24 @@ export default function Profile() {
           </div>
         </div>
 
-        <div className="flex gap-10">
-          <div>
-            <p className="font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">Creators · this week</p>
-            <p className="text-6xl font-semibold tracking-tight tabular-nums">{overall ? `#${overall}` : "—"}</p>
-            <p className="font-mono text-xs text-muted-foreground">overall</p>
+        {(overall !== null || best !== null) && (
+          <div className="flex gap-10">
+            {overall !== null && (
+              <div>
+                <p className="font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">Creators · this week</p>
+                <p className="text-6xl font-semibold tracking-tight tabular-nums">#{overall}</p>
+                <p className="font-mono text-xs text-muted-foreground">overall</p>
+              </div>
+            )}
+            {best !== null && (
+              <div>
+                <p className="font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">Strongest in</p>
+                <p className="text-6xl font-semibold tracking-tight tabular-nums">#{best.rank}</p>
+                <p className="font-mono text-xs text-muted-foreground">{best.categoryName}</p>
+              </div>
+            )}
           </div>
-        </div>
+        )}
       </section>
 
       <section className="space-y-6">

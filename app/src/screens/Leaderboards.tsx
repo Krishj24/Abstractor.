@@ -11,25 +11,30 @@ import { NumberTicker } from "@/components/ui/number-ticker"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { SwapFade } from "@/components/transitions"
 import { Headline, Movement, PersonAvatar, SectionHeading } from "@/components/gallery-bits"
-import { type BoardRow, board, creatorBoard } from "@/lib/gallery"
-import {
-  type BoardWindow,
-  type CategoryId,
-  boardDescriptions,
-  categories,
-  categoryName,
-  personByHandle,
-} from "@/mock-data"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useQuery } from "convex/react"
+import type { FunctionReturnType } from "convex/server"
+import { api } from "../../convex/_generated/api"
 
-type Tab = BoardWindow | "creators"
+type Tab = "rising" | "weekly" | "monthly" | "creators"
+type BoardRow = FunctionReturnType<typeof api.boards.get>["rows"][number]
+type ArtifactRow = Extract<BoardRow, { artifact: unknown }>
+type CreatorRow = Extract<BoardRow, { artifactCount: number }>
 const QUIET_THRESHOLD = 3
 const TOP_N = 10
 
-function Spotlight({ row, tab }: { row: BoardRow; tab: Tab }) {
+const boardDescriptions: Record<Tab, string> = {
+  rising: "Posted in the last 30 days, ranked by how fast their score is growing.",
+  weekly: "Score earned in the last 7 days. Returning visitors count most.",
+  monthly: "Score earned in the last 30 days. Old hits fall off.",
+  creators: "The sum of each creator's artifact scores in the same window.",
+}
+
+function Spotlight({ row, tab }: { row: ArtifactRow; tab: Tab }) {
   const a = row.artifact
-  const creator = personByHandle(a.creator)!
+  const creator = a.creator
   return (
-    <Link to={`/a/${a.id}`} className="group relative grid items-center gap-6 overflow-hidden rounded-3xl border bg-card p-4 md:grid-cols-[280px_1fr] md:p-6">
+    <Link to={`/a/${a._id}`} className="group relative grid items-center gap-6 overflow-hidden rounded-3xl border bg-card p-4 md:grid-cols-[280px_1fr] md:p-6">
       <BorderBeam size={120} duration={9} borderWidth={2} colorFrom="var(--glow)" colorTo="var(--folder-pink)" />
       <ArtifactCover artifact={a} aspect="square" className="rounded-2xl transition-transform duration-700 group-hover:scale-[1.02]" />
       <div className="space-y-3">
@@ -39,7 +44,7 @@ function Spotlight({ row, tab }: { row: BoardRow; tab: Tab }) {
         <h2 className="text-4xl font-semibold tracking-tight md:text-5xl">{a.title}</h2>
         <p className="max-w-lg text-muted-foreground">{a.pitch}</p>
         <p className="font-mono text-xs text-muted-foreground uppercase">
-          {categoryName(a.category)} — {creator.name} — score <NumberTicker value={row.score} className="text-muted-foreground" />
+          {a.category.name} — {creator.name} — score <NumberTicker value={row.score} className="text-muted-foreground" />
           {tab === "rising" && "% growth"}
         </p>
       </div>
@@ -49,13 +54,20 @@ function Spotlight({ row, tab }: { row: BoardRow; tab: Tab }) {
 
 export default function Leaderboards() {
   const [tab, setTab] = React.useState<Tab>("weekly")
-  const [category, setCategory] = React.useState<CategoryId | "all">("all")
+  const [category, setCategory] = React.useState<string>("all")
   const [showAll, setShowAll] = React.useState(false)
+  const categories = useQuery(api.categories.list) ?? []
+  const categoryName = (slug: string) => categories.find((c) => c.slug === slug)?.name ?? slug
+  const result = useQuery(api.boards.get, {
+    board: tab,
+    categorySlug: category === "all" ? undefined : category,
+  })
 
-  const rows = tab === "creators" ? [] : board(tab, category)
-  const creators = tab === "creators" ? creatorBoard(category) : []
+  const all = result?.rows ?? []
+  const rows = tab === "creators" ? [] : all.filter((r): r is ArtifactRow => "artifact" in r)
+  const creators = tab === "creators" ? all.filter((r): r is CreatorRow => "artifactCount" in r) : []
   const count = tab === "creators" ? creators.length : rows.length
-  const quiet = count < QUIET_THRESHOLD
+  const quiet = result?.quiet ?? true
 
   return (
     <div className="mx-auto max-w-5xl space-y-10">
@@ -73,14 +85,14 @@ export default function Leaderboards() {
             <TabsTrigger value="creators" className="rounded-full px-4">Creators</TabsTrigger>
           </TabsList>
         </Tabs>
-        <Select value={category} onValueChange={(v) => setCategory(v as CategoryId | "all")}>
+        <Select value={category} onValueChange={setCategory}>
           <SelectTrigger className="w-60 rounded-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Overall</SelectItem>
             {categories.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
+              <SelectItem key={c._id} value={c.slug}>
                 {c.name}
               </SelectItem>
             ))}
@@ -95,7 +107,13 @@ export default function Leaderboards() {
         description={boardDescriptions[tab]}
       />
 
-      {quiet ? (
+      {result === undefined ? (
+        <div className="space-y-3">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-2xl" />
+          ))}
+        </div>
+      ) : quiet ? (
         <Empty className="border">
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -109,13 +127,13 @@ export default function Leaderboards() {
           </EmptyHeader>
           <div className="flex flex-wrap justify-center gap-3">
             {rows.map((r) => (
-              <Button key={r.artifact.id} variant="outline" className="rounded-full" asChild>
-                <Link to={`/a/${r.artifact.id}`}>{r.artifact.title}</Link>
+              <Button key={r.artifact._id} variant="outline" className="rounded-full" asChild>
+                <Link to={`/a/${r.artifact._id}`}>{r.artifact.title}</Link>
               </Button>
             ))}
             {creators.map((c) => (
-              <Button key={c.handle} variant="outline" className="rounded-full" asChild>
-                <Link to={`/u/${c.handle}`}>{personByHandle(c.handle)?.name}</Link>
+              <Button key={c.creator._id} variant="outline" className="rounded-full" asChild>
+                <Link to={`/u/${c.creator.handle}`}>{c.creator.name}</Link>
               </Button>
             ))}
           </div>
@@ -133,9 +151,9 @@ export default function Leaderboards() {
           </TableHeader>
           <TableBody>
             {creators.map((c) => {
-              const p = personByHandle(c.handle)!
+              const p = c.creator
               return (
-                <TableRow key={c.handle}>
+                <TableRow key={p._id}>
                   <TableCell className="text-3xl font-semibold tracking-tight tabular-nums">{c.rank}</TableCell>
                   <TableCell>
                     <Link to={`/u/${p.handle}`} className="flex items-center gap-3">
@@ -146,7 +164,7 @@ export default function Leaderboards() {
                       </span>
                     </Link>
                   </TableCell>
-                  <TableCell className="text-right font-mono">{c.artifacts}</TableCell>
+                  <TableCell className="text-right font-mono">{c.artifactCount}</TableCell>
                   <TableCell className="text-right font-mono">
                     <NumberTicker value={c.score} className="text-foreground" />
                   </TableCell>
@@ -173,12 +191,12 @@ export default function Leaderboards() {
             </TableHeader>
             <TableBody>
               {(showAll ? rows : rows.slice(0, TOP_N)).slice(1).map((r) => {
-                const creator = personByHandle(r.artifact.creator)!
+                const creator = r.artifact.creator
                 return (
-                  <TableRow key={r.artifact.id}>
+                  <TableRow key={r.artifact._id}>
                     <TableCell className="text-3xl font-semibold tracking-tight tabular-nums">{r.rank}</TableCell>
                     <TableCell>
-                      <Link to={`/a/${r.artifact.id}`} className="flex items-center gap-4">
+                      <Link to={`/a/${r.artifact._id}`} className="flex items-center gap-4">
                         <ArtifactCover artifact={r.artifact} aspect="square" showMonogram={false} className="size-12 rounded-xl" />
                         <span>
                           <span className="block font-medium">{r.artifact.title}</span>
@@ -187,7 +205,7 @@ export default function Leaderboards() {
                       </Link>
                     </TableCell>
                     <TableCell className="hidden font-mono text-xs text-muted-foreground uppercase md:table-cell">
-                      {categoryName(r.artifact.category)}
+                      {r.artifact.category.name}
                     </TableCell>
                     <TableCell className="text-right font-mono">
                       {tab === "rising" && "+"}
