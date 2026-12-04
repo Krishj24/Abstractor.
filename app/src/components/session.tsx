@@ -1,9 +1,10 @@
 import * as React from "react"
 import { useAuth } from "@workos-inc/authkit-react"
-import { useAction, useConvexAuth, useQuery } from "convex/react"
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react"
 import { toast } from "sonner"
 import { api } from "../../convex/_generated/api"
 import { SignInDialog } from "@/components/SignInDialog"
+import { getDeviceId } from "@/lib/device"
 import { toastError } from "@/lib/errors"
 
 // Who is using the app: the WorkOS session (auth) + their Convex profile (role, status).
@@ -40,6 +41,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const { isLoading: convexAuthLoading, isAuthenticated } = useConvexAuth()
   const viewer = useQuery(api.profiles.me, isAuthenticated ? {} : "skip")
   const ensure = useAction(api.profiles.ensure)
+  const claimDevice = useMutation(api.taste.claimDevice)
   const [prompt, setPrompt] = React.useState<string | null>(null)
   const ensured = React.useRef<string | null>(null)
 
@@ -48,11 +50,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!isAuthenticated || !userId || ensured.current === userId) return
     ensured.current = userId
-    ensure().catch((err) => {
-      ensured.current = null
-      toastError(err)
-    })
-  }, [isAuthenticated, userId, ensure])
+    ensure()
+      // Then fold this device's signed-out taste into the person's.
+      .then(() => claimDevice({ deviceId: getDeviceId() }))
+      .catch((err) => {
+        ensured.current = null
+        toastError(err)
+      })
+  }, [isAuthenticated, userId, ensure, claimDevice])
 
   const isLoading =
     auth.isLoading || convexAuthLoading || (isAuthenticated && !viewer)

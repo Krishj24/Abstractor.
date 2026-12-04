@@ -11,9 +11,21 @@ import { ArtifactCover } from "@/components/ArtifactCover"
 import { SaveButton } from "@/components/SaveButton"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { WallLabel } from "@/components/gallery-bits"
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { cn } from "@/lib/utils"
-import { driftSequence } from "@/lib/gallery"
-import { type CategoryId, categories, categoryName, personByHandle } from "@/mock-data"
+import { toArtifactView } from "@/lib/artifact-view"
+import { getDeviceId } from "@/lib/device"
+import { toastError } from "@/lib/errors"
+import { useVisit } from "@/lib/visits"
+import { useSession } from "@/components/session"
+import { useConvex, useQuery } from "convex/react"
+import type { FunctionReturnType } from "convex/server"
+import { api as convexApi } from "../../convex/_generated/api"
+
+type Slides = FunctionReturnType<typeof convexApi.feed.drift>
+
+/** A slide counts as a visit once it has been on screen this long. */
+const SLIDE_VISIT_MS = 4000
 
 // Drift is one long track you glide along — slides slide, they never pop.
 // Neighbours peek in at the edges; drag, swipe, arrow keys or the round buttons move it.
@@ -28,15 +40,45 @@ export default function Drift() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const from = params.get("from")
-  const filter = (params.get("cat") as CategoryId | null) ?? "all"
-  const seq = React.useMemo(() => driftSequence(from, filter, 11), [from, filter])
+  const filter = params.get("cat") ?? "all"
+  const convex = useConvex()
+  const { viewer, isLoading: sessionLoading } = useSession()
+  const categories = useQuery(convexApi.categories.list) ?? []
+  const categoryName = (slug: string) => categories.find((c) => c.slug === slug)?.name ?? slug
+
+  // Fetched once per start point (not live), so slides never reshuffle mid-drift.
+  const viewerId = viewer?._id ?? null
+  const key = `${from}|${filter}|${viewerId}`
+  const [loaded, setLoaded] = React.useState<{ key: string; slides: Slides } | null>(null)
+  React.useEffect(() => {
+    if (sessionLoading) return
+    let cancelled = false
+    convex
+      .query(convexApi.feed.drift, {
+        deviceId: getDeviceId(),
+        from: from ?? undefined,
+        categorySlug: filter === "all" ? undefined : filter,
+        seed: Math.floor(Math.random() * 2 ** 31),
+      })
+      .then((slides) => !cancelled && setLoaded({ key, slides }))
+      .catch((err) => {
+        if (cancelled) return
+        toastError(err)
+        setLoaded({ key, slides: [] })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [convex, key, from, filter, sessionLoading])
+  const seq = loaded?.key === key ? loaded.slides : null
 
   const [api, setApi] = React.useState<CarouselApi>()
   const [index, setIndex] = React.useState(0)
   const downAt = React.useRef({ x: 0, y: 0 })
-  const current = seq[index] ?? seq[0]
-  const a = current.artifact
-  const creator = personByHandle(a.creator)
+  const current = seq?.[index] ?? seq?.[0]
+  const a = current?.artifact
+  // Each slide that stays on screen a few seconds counts as a visit.
+  useVisit(a?._id, { delayMs: SLIDE_VISIT_MS })
 
   React.useEffect(() => {
     if (!api) return
@@ -65,8 +107,8 @@ export default function Drift() {
     <div className="relative flex h-svh min-h-[640px] flex-col overflow-hidden bg-background">
       {/* colour wash from the current artifact — cross-fades, never snaps */}
       <AnimatePresence initial={false}>
-        <motion.div
-          key={a.id}
+        {a && <motion.div
+          key={a._id}
           className="pointer-events-none absolute inset-0 blur-3xl"
           initial={{ opacity: 0 }}
           animate={{ opacity: 0.3 }}
@@ -74,7 +116,7 @@ export default function Drift() {
           transition={{ duration: 1.1, ease: "easeInOut" }}
         >
           <ArtifactCover artifact={a} aspect="fill" showMonogram={false} className="size-full scale-125" />
-        </motion.div>
+        </motion.div>}
       </AnimatePresence>
       <div className="pointer-events-none absolute inset-0 bg-background/70" />
 
@@ -102,7 +144,7 @@ export default function Drift() {
             <SelectContent>
               <SelectItem value="all">Drift through everything</SelectItem>
               {categories.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
+                <SelectItem key={c._id} value={c.slug}>
                   Only {c.name}
                 </SelectItem>
               ))}
@@ -113,8 +155,22 @@ export default function Drift() {
 
       {/* the track */}
       <div className="relative z-10 flex flex-1 items-center">
+        {seq && seq.length === 0 && (
+          <Empty className="mx-auto">
+            <EmptyHeader>
+              <EmptyTitle>{filter === "all" ? "Nothing here yet." : "Nothing in this room yet."}</EmptyTitle>
+              <EmptyDescription>Be the first to post.</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button className="rounded-full" asChild>
+                <Link to="/feed">Back to the gallery</Link>
+              </Button>
+            </EmptyContent>
+          </Empty>
+        )}
+        {seq && seq.length > 0 && (<>
         <Carousel
-          key={`${from}-${filter}`}
+          key={key}
           setApi={setApi}
           opts={{ align: "center", loop: true, duration: 38, skipSnaps: false }}
           className="w-full"
@@ -123,7 +179,7 @@ export default function Drift() {
             {seq.map(({ artifact: s }, i) => {
               const active = i === index
               return (
-                <CarouselItem key={s.id} className="basis-[86%] pl-6 md:basis-[62%] md:pl-10 xl:basis-[54%]">
+                <CarouselItem key={s._id} className="basis-[86%] pl-6 md:basis-[62%] md:pl-10 xl:basis-[54%]">
                   <div
                     className={cn(
                       "flex flex-col gap-5 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
@@ -141,9 +197,9 @@ export default function Drift() {
                         const moved = Math.hypot(e.clientX - downAt.current.x, e.clientY - downAt.current.y)
                         if (!active || moved > 6) return
                         e.stopPropagation()
-                        navigate(`/a/${s.id}`)
+                        navigate(`/a/${s._id}`)
                       }}
-                      onKeyDown={(e) => active && e.key === "Enter" && navigate(`/a/${s.id}`)}
+                      onKeyDown={(e) => active && e.key === "Enter" && navigate(`/a/${s._id}`)}
                       className={cn(
                         "group/frame overflow-hidden rounded-3xl border bg-card shadow-2xl transition-shadow duration-500",
                         active ? "cursor-pointer hover:shadow-[0_30px_80px_-20px] hover:shadow-foreground/40" : "cursor-pointer"
@@ -185,7 +241,7 @@ export default function Drift() {
                         <p className="text-sm text-muted-foreground">{s.pitch}</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <SaveButton artifact={s} />
+                        <SaveButton artifact={toArtifactView(s)} />
                         {!s.embeddable && (
                           <Button variant="outline" className="rounded-full" asChild>
                             <a href={s.url} target="_blank" rel="noreferrer">
@@ -194,7 +250,7 @@ export default function Drift() {
                           </Button>
                         )}
                         <Button className="rounded-full" asChild>
-                          <Link to={`/a/${s.id}`}>Stay here</Link>
+                          <Link to={`/a/${s._id}`}>Stay here</Link>
                         </Button>
                       </div>
                     </div>
@@ -221,6 +277,7 @@ export default function Drift() {
         >
           <ArrowRightIcon className="size-5" />
         </Button>
+        </>)}
       </div>
 
       {/* where you are in the drift */}
@@ -232,24 +289,28 @@ export default function Drift() {
                 key={d}
                 className={cn(
                   "h-1 w-8 rounded-full bg-muted transition-colors duration-700",
-                  current.distance === d && "bg-foreground"
+                  current?.distance === d && "bg-foreground"
                 )}
               />
             ))}
           </div>
           <span className="tracking-wide uppercase">
-            {filter === "all" ? distanceCopy[current.distance] : `Only ${categoryName(filter)}`}
+            {filter !== "all" ? `Only ${categoryName(filter)}` : current ? distanceCopy[current.distance] : ""}
           </span>
           <span className="text-muted-foreground/60">
-            {index + 1} / {seq.length}
+            {seq && seq.length > 0 ? `${index + 1} / ${seq.length}` : ""}
           </span>
         </div>
         <span>© {new Date().getFullYear()} Krish</span>
         <span className="hidden items-center gap-2 md:flex">
-          <Kbd>←</Kbd> <Kbd>→</Kbd> or drag to drift · <Kbd>Esc</Kbd> to leave · by{" "}
-          <Link to={`/u/${a.creator}`} className="underline underline-offset-4">
-            {creator?.name}
-          </Link>
+          <Kbd>←</Kbd> <Kbd>→</Kbd> or drag to drift · <Kbd>Esc</Kbd> to leave {a && (
+            <>
+              · by{" "}
+              <Link to={`/u/${a.creator.handle}`} className="underline underline-offset-4">
+                {a.creator.name}
+              </Link>
+            </>
+          )}
         </span>
       </footer>
     </div>

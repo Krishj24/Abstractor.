@@ -10,10 +10,20 @@
 
 import type * as artifacts from "../artifacts.js";
 import type * as categories from "../categories.js";
+import type * as feed from "../feed.js";
+import type * as folders from "../folders.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_cards from "../lib/cards.js";
+import type * as lib_folders from "../lib/folders.js";
+import type * as lib_mix from "../lib/mix.js";
 import type * as lib_validators from "../lib/validators.js";
+import type * as lib_visitor from "../lib/visitor.js";
 import type * as profiles from "../profiles.js";
+import type * as saves from "../saves.js";
+import type * as search from "../search.js";
 import type * as seed from "../seed.js";
+import type * as taste from "../taste.js";
+import type * as visits from "../visits.js";
 
 import type {
   ApiFromModules,
@@ -24,10 +34,20 @@ import type {
 declare const fullApi: ApiFromModules<{
   artifacts: typeof artifacts;
   categories: typeof categories;
+  feed: typeof feed;
+  folders: typeof folders;
   "lib/auth": typeof lib_auth;
+  "lib/cards": typeof lib_cards;
+  "lib/folders": typeof lib_folders;
+  "lib/mix": typeof lib_mix;
   "lib/validators": typeof lib_validators;
+  "lib/visitor": typeof lib_visitor;
   profiles: typeof profiles;
+  saves: typeof saves;
+  search: typeof search;
   seed: typeof seed;
+  taste: typeof taste;
+  visits: typeof visits;
 }>;
 
 /**

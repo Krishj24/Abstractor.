@@ -4,6 +4,7 @@ import { LogOutIcon, MenuIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, U
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -25,7 +26,9 @@ import { ArtifactCover } from "@/components/ArtifactCover"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
 import { ThemeToggle } from "@/components/ThemeToggle"
-import { type Person, liveArtifacts, people, reports } from "@/mock-data"
+import { type Person, reports } from "@/mock-data"
+import { useQuery } from "convex/react"
+import { api } from "../../convex/_generated/api"
 
 // Not a dashboard: a single "board" sitting on a paper-grey room, with a
 // magazine-style top bar. No sidebar.
@@ -39,35 +42,47 @@ const nav = [
 
 function Search({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const navigate = useNavigate()
+  const [q, setQ] = React.useState("")
+  const [debounced, setDebounced] = React.useState("")
+  React.useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(q), 200)
+    return () => window.clearTimeout(t)
+  }, [q])
+  const results = useQuery(api.search.search, open ? { q: debounced } : "skip")
   const go = (to: string) => {
     onOpenChange(false)
     navigate(to)
   }
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Search artifacts or creators — try 'regex' or 'Mira'" />
-      <CommandList>
-        <CommandEmpty>Nothing by that name. Try drifting instead.</CommandEmpty>
-        <CommandGroup heading="Artifacts">
-          {liveArtifacts.map((a) => (
-            <CommandItem key={a.id} value={`${a.title} ${a.pitch}`} onSelect={() => go(`/a/${a.id}`)}>
-              <ArtifactCover artifact={a} aspect="square" showMonogram={false} className="size-6 rounded-md" />
-              {a.title}
-            </CommandItem>
-          ))}
-        </CommandGroup>
-        <CommandGroup heading="Creators">
-          {people
-            .filter((p) => p.status === "active")
-            .map((p) => (
-              <CommandItem key={p.handle} value={`${p.name} ${p.handle}`} onSelect={() => go(`/u/${p.handle}`)}>
-                <PersonAvatar person={p} className="size-6" />
-                {p.name}
-                <span className="ml-auto font-mono text-xs text-muted-foreground">@{p.handle}</span>
-              </CommandItem>
-            ))}
-        </CommandGroup>
-      </CommandList>
+      {/* Results come from the server, so cmdk's own filtering is off. */}
+      <Command shouldFilter={false}>
+        <CommandInput value={q} onValueChange={setQ} placeholder="Search artifacts or creators — try 'regex' or 'Mira'" />
+        <CommandList>
+          {results && <CommandEmpty>Nothing by that name. Try drifting instead.</CommandEmpty>}
+          {results && results.artifacts.length > 0 && (
+            <CommandGroup heading="Artifacts">
+              {results.artifacts.map((a) => (
+                <CommandItem key={a._id} value={a._id} onSelect={() => go(`/a/${a._id}`)}>
+                  <ArtifactCover artifact={a} aspect="square" showMonogram={false} className="size-6 rounded-md" />
+                  {a.title}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {results && results.creators.length > 0 && (
+            <CommandGroup heading="Creators">
+              {results.creators.map((p) => (
+                <CommandItem key={p._id} value={p._id} onSelect={() => go(`/u/${p.handle}`)}>
+                  <PersonAvatar person={p} className="size-6" />
+                  {p.name}
+                  <span className="ml-auto font-mono text-xs text-muted-foreground">@{p.handle}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+        </CommandList>
+      </Command>
     </CommandDialog>
   )
 }

@@ -12,23 +12,30 @@ import { BlurFade } from "@/components/ui/blur-fade"
 import { Marquee } from "@/components/ui/marquee"
 import { cn } from "@/lib/utils"
 import { ArtifactCover } from "@/components/ArtifactCover"
-import { ArtifactCard, CoverStrip, HandNote, Headline, Masonry, NoteTile } from "@/components/gallery-bits"
+import { ArtifactCard, CoverStrip, HandNote, Headline, Masonry } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
-import { buildFeed, daysAgo, relativeDate, shuffle } from "@/lib/gallery"
-import {
-  type CategoryId,
-  type FeedSort,
-  categories,
-  categoryName,
-  FEED_MIX,
-  FEED_NOTE_EVERY,
-  feedNotes,
-  feedSorts,
-  liveArtifacts,
-  myTaste,
-} from "@/mock-data"
+import { Skeleton } from "@/components/ui/skeleton"
+import { relativeDate, shuffle } from "@/lib/gallery"
+import { getDeviceId } from "@/lib/device"
+import { toastError } from "@/lib/errors"
+import { useConvex, useQuery } from "convex/react"
+import type { FunctionReturnType } from "convex/server"
+import { api } from "../../convex/_generated/api"
 
-const fresh = [...liveArtifacts].sort((a, b) => daysAgo(a.postedAt) - daysAgo(b.postedAt)).slice(0, 10)
+const FEED_MIX = { taste: 0.6, between: 0.3, wildcard: 0.1 }
+const PAGE = 60
+
+const feedSorts = [
+  { id: "for-you", label: "For you" },
+  { id: "newest", label: "Newest" },
+  { id: "random", label: "Random" },
+] as const
+type FeedSort = (typeof feedSorts)[number]["id"]
+
+type FeedResult = FunctionReturnType<typeof api.feed.feed>
+type FeedState = FeedResult & { key: string; failed?: boolean }
+
+const randomSeed = () => Math.floor(Math.random() * 2 ** 31)
 
 const copy = {
   taste: { light: "Things people", bold: "built, lately." },
@@ -36,19 +43,87 @@ const copy = {
   empty: { light: "A brand-new", bold: "empty gallery." },
 }
 
-export default function Feed({ variant = "taste" }: { variant?: "taste" | "newcomer" | "empty" }) {
-  const { requireSignIn } = useSession()
+export default function Feed() {
+  const { requireSignIn, viewer, isLoading: sessionLoading } = useSession()
   const navigate = useNavigate()
-  const [seed, setSeed] = React.useState(7)
-  const [filter, setFilter] = React.useState<CategoryId | "all">("all")
+  const convex = useConvex()
+  // A fresh shuffle every visit; Reshuffle picks another.
+  const [seed, setSeed] = React.useState(randomSeed)
+  const [filter, setFilter] = React.useState<string>("all")
   const [showWhy, setShowWhy] = React.useState(false)
-
   const [sort, setSort] = React.useState<FeedSort>("for-you")
 
-  const mixed = variant === "empty" ? [] : buildFeed(variant === "newcomer" ? null : myTaste, seed, filter)
+  const categories = useQuery(api.categories.list) ?? []
+  const rooms = useQuery(api.feed.rooms)
+  const fresh = useQuery(api.feed.recent) ?? []
+
+  // Fetched once per seed/filter/person (not live), so the wall doesn't reorder while you look.
+  const viewerId = viewer?._id ?? null
+  const key = `${seed}|${filter}|${viewerId}`
+  const [feed, setFeed] = React.useState<FeedState | null>(null)
+  const [loadingMore, setLoadingMore] = React.useState(false)
+  const args = React.useCallback(
+    (limit: number) => ({
+      deviceId: getDeviceId(),
+      seed,
+      categorySlug: filter === "all" ? undefined : filter,
+      limit,
+    }),
+    [seed, filter]
+  )
+  React.useEffect(() => {
+    if (sessionLoading) return
+    let cancelled = false
+    convex
+      .query(api.feed.feed, args(PAGE))
+      .then((r) => !cancelled && setFeed({ ...r, key }))
+      .catch((err) => {
+        if (cancelled) return
+        toastError(err)
+        setFeed({ key, newcomer: false, items: [], hasMore: false, failed: true })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [convex, args, key, sessionLoading])
+
+  const loading = !feed || feed.key !== key
+  const loadMore = React.useCallback(() => {
+    if (!feed || feed.key !== key || !feed.hasMore || loadingMore) return
+    setLoadingMore(true)
+    convex
+      .query(api.feed.feed, args(feed.items.length + PAGE))
+      .then((r) =>
+        setFeed((cur) => {
+          if (!cur || cur.key !== key) return cur
+          const have = new Set(cur.items.map((i) => i.artifact._id))
+          return { ...cur, items: [...cur.items, ...r.items.filter((i) => !have.has(i.artifact._id))], hasMore: r.hasMore }
+        })
+      )
+      .catch(toastError)
+      .finally(() => setLoadingMore(false))
+  }, [convex, args, feed, key, loadingMore])
+
+  // Endless grid: fetch the next page when the bottom comes into view.
+  const sentinel = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    const el = sentinel.current
+    if (!el) return
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && loadMore(), {
+      rootMargin: "600px",
+    })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [loadMore])
+
+  const galleryEmpty = rooms !== undefined && rooms.every((r) => r.count === 0)
+  const variant: keyof typeof copy = galleryEmpty ? "empty" : feed?.newcomer ? "newcomer" : "taste"
+  const categoryName = (slug: string) => categories.find((c) => c.slug === slug)?.name ?? slug
+
+  const mixed = loading ? [] : feed.items
   const items =
     sort === "newest"
-      ? [...mixed].sort((a, b) => daysAgo(a.artifact.postedAt) - daysAgo(b.artifact.postedAt))
+      ? [...mixed].sort((a, b) => b.artifact.postedAt - a.artifact.postedAt)
       : sort === "random"
         ? shuffle(mixed, seed * 31 + 5)
         : mixed
@@ -66,7 +141,7 @@ export default function Feed({ variant = "taste" }: { variant?: "taste" | "newco
             <Button size="lg" className="rounded-full px-6" onClick={() => navigate("/drift")}>
               <WindIcon /> Drift
             </Button>
-            <Button size="lg" variant="link" className="text-foreground underline underline-offset-4" onClick={() => setSeed((s) => s + 1)}>
+            <Button size="lg" variant="link" className="text-foreground underline underline-offset-4" onClick={() => setSeed(randomSeed())}>
               <ShuffleIcon /> Reshuffle
             </Button>
           </div>
@@ -80,13 +155,13 @@ export default function Feed({ variant = "taste" }: { variant?: "taste" | "newco
       </section>
 
       {/* just posted — a slow ticker of the newest things on the walls */}
-      {variant !== "empty" && (
+      {variant !== "empty" && fresh.length > 0 && (
         <section className="-mx-5 md:-mx-12">
           <Marquee pauseOnHover className="[--duration:60s] [--gap:1rem]">
             {fresh.map((a) => (
               <Link
-                key={a.id}
-                to={`/a/${a.id}`}
+                key={a._id}
+                to={`/a/${a._id}`}
                 className="flex items-center gap-3 rounded-full border bg-card py-1.5 pr-4 pl-1.5 transition-colors hover:bg-accent"
               >
                 <ArtifactCover artifact={a} aspect="square" showMonogram={false} className="size-8 rounded-full" />
@@ -107,20 +182,18 @@ export default function Feed({ variant = "taste" }: { variant?: "taste" | "newco
           </div>
           <ScrollArea className="w-full">
             <div className="flex gap-5 pb-4">
-              {categories.map((c) => {
-                const inRoom = liveArtifacts.filter((a) => a.category === c.id)
-                if (inRoom.length === 0) return null
-                return (
+              {(rooms ?? [])
+                .filter((r) => r.count > 0)
+                .map((r) => (
                   <CoverStrip
-                    key={c.id}
+                    key={r.category._id}
                     className="w-72 shrink-0 md:w-80"
-                    covers={shuffle(inRoom, c.id.length)}
-                    title={c.name}
-                    meta={`${inRoom.length} thing${inRoom.length === 1 ? "" : "s"} · picked by Abstractor`}
-                    to={`/drift?cat=${c.id}`}
+                    covers={r.covers}
+                    title={r.category.name}
+                    meta={`${r.count}${r.more ? "+" : ""} thing${r.count === 1 && !r.more ? "" : "s"} · picked by Abstractor`}
+                    to={`/drift?cat=${r.category.slug}`}
                   />
-                )
-              })}
+                ))}
             </div>
             <ScrollBar orientation="horizontal" />
           </ScrollArea>
@@ -144,7 +217,7 @@ export default function Feed({ variant = "taste" }: { variant?: "taste" | "newco
         <div className="sticky top-24 z-20 md:top-32 -mx-2 rounded-full bg-board/85 px-2 py-2 backdrop-blur">
           <ScrollArea className="w-full">
             <div className="flex gap-1.5">
-              {(["all", ...categories.map((c) => c.id)] as const).map((id) => {
+              {["all", ...categories.map((c) => c.slug)].map((id) => {
                 const active = filter === id
                 return (
                   <Button
@@ -173,7 +246,7 @@ export default function Feed({ variant = "taste" }: { variant?: "taste" | "newco
             onValueChange={(v) => {
               if (!v) return
               setSort(v as FeedSort)
-              if (v === "random") setSeed((s) => s + 1)
+              if (v === "random") setSeed(randomSeed())
             }}
           >
             {feedSorts.map((s) => (
@@ -193,41 +266,46 @@ export default function Feed({ variant = "taste" }: { variant?: "taste" | "newco
           )}
         </div>
 
-        {items.length === 0 ? (
+        {loading ? (
+          <Masonry>
+            {Array.from({ length: 10 }).map((_, i) => (
+              <Skeleton key={i} className={cn("w-full rounded-3xl", i % 3 === 0 ? "aspect-[4/5]" : i % 3 === 1 ? "aspect-square" : "aspect-[4/3]")} />
+            ))}
+          </Masonry>
+        ) : items.length === 0 ? (
           <Empty className="min-h-[45vh] rounded-3xl border-2 border-dashed">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <WindIcon />
               </EmptyMedia>
-              <EmptyTitle>Nothing on the walls yet.</EmptyTitle>
-              <EmptyDescription>Abstractor opens with an empty gallery. Be the first thing people stumble on.</EmptyDescription>
+              <EmptyTitle>
+                {feed.failed ? "The gallery didn't load." : filter === "all" ? "Nothing here yet." : "Nothing in this room yet."}
+              </EmptyTitle>
+              <EmptyDescription>{feed.failed ? "Try reshuffling in a moment." : "Be the first to post."}</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button className="rounded-full" onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}>
-                Post the first artifact
-              </Button>
+              {feed.failed ? (
+                <Button className="rounded-full" onClick={() => setSeed(randomSeed())}>
+                  <ShuffleIcon /> Try again
+                </Button>
+              ) : (
+                <Button className="rounded-full" onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}>
+                  Post the first artifact
+                </Button>
+              )}
             </EmptyContent>
           </Empty>
         ) : (
-          <Masonry>
-            {items.map(({ artifact, slot }, i) => {
-              // Every few cards, a text-only tile: a review, a maker, a room.
-              const note = filter === "all" && i > 0 && i % FEED_NOTE_EVERY === 0 ? feedNotes[(i / FEED_NOTE_EVERY - 1) % feedNotes.length] : null
-              const key = `${seed}-${sort}-${filter}`
-              return (
-                <React.Fragment key={`${key}-${artifact.id}`}>
-                  {note && (
-                    <BlurFade delay={0.04} inView>
-                      <NoteTile note={note} />
-                    </BlurFade>
-                  )}
-                  <BlurFade delay={Math.min(i, 8) * 0.04} inView>
-                    <ArtifactCard artifact={artifact} slot={slot} showSlot={showWhy && sort === "for-you"} />
-                  </BlurFade>
-                </React.Fragment>
-              )
-            })}
-          </Masonry>
+          <>
+            <Masonry>
+              {items.map(({ artifact, slot }, i) => (
+                <BlurFade key={`${seed}-${sort}-${filter}-${artifact._id}`} delay={Math.min(i, 8) * 0.04} inView>
+                  <ArtifactCard artifact={artifact} slot={slot} showSlot={showWhy && sort === "for-you"} />
+                </BlurFade>
+              ))}
+            </Masonry>
+            {feed.hasMore && <div ref={sentinel} aria-hidden />}
+          </>
         )}
       </section>
     </div>

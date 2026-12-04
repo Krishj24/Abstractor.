@@ -26,11 +26,11 @@ Single tenant. Public reads, sign-in required for actions (submit, save, review,
 - [x] Creator profile: bio, links, artifacts grid (own hidden artifacts visible to self)
 
 ## Phase 3 — Feed, visits, taste, search, Drift
-- [ ] Device id for signed-out visitors; visit recording (once per visitor/artifact/day, returning flag, time spent; creators' own ignored)
-- [ ] Taste scores per person/device; merge device → person on sign-in
-- [ ] Home feed 60/30/10 mix, reshuffle, newer/less-seen lean, category folders, search (titles + creator names)
-- [ ] Drift slider using the same mix, category-locked when filtered
-- [ ] Empty state "Nothing here yet. Be the first to post."
+- [x] Device id for signed-out visitors; visit recording (once per visitor/artifact/day, returning flag, time spent; creators' own ignored)
+- [x] Taste scores per person/device; merge device → person on sign-in
+- [x] Home feed 60/30/10 mix, reshuffle, newer/less-seen lean, category folders, search (titles + creator names)
+- [x] Drift slider using the same mix, category-locked when filtered
+- [x] Empty state "Nothing here yet. Be the first to post."
 
 ## Phase 4 — Folders and saves
 - [x] Default "Saved" folder per person (undeletable, unrenamable)

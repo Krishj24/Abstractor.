@@ -8,10 +8,12 @@ import {
   mutation,
   query,
   type MutationCtx,
-  type QueryCtx,
 } from "./_generated/server"
 import { fail, getViewer, requireMember } from "./lib/auth"
-import { cover, folderColor } from "./lib/validators"
+import { artifactCard, toCard, toCards } from "./lib/cards"
+// Re-exported for modules that import the card builder from here (folders, saves).
+export { artifactCard, toCard }
+import { cover } from "./lib/validators"
 
 // Artifacts: one public read shape (`artifactCard`), visibility rules, and the creator's writes.
 // Visibility: live → everyone; hidden → its creator and the owner; deleted → nobody.
@@ -21,78 +23,14 @@ export const PITCH_MAX = 140
 const URL_MAX = 2048
 const COVER_MAX_BYTES = 5 * 1024 * 1024
 
-const artifactCard = v.object({
-  _id: v.id("artifacts"),
-  title: v.string(),
-  pitch: v.string(),
-  url: v.string(),
-  cover,
-  coverUrl: v.union(v.string(), v.null()),
-  embeddable: v.boolean(),
-  status: v.union(v.literal("live"), v.literal("hidden")),
-  postedAt: v.number(),
-  reviewCount: v.number(),
-  starSum: v.number(),
-  category: v.object({
-    _id: v.id("categories"),
-    name: v.string(),
-    slug: v.string(),
-    color: folderColor,
-  }),
-  creator: v.object({
-    _id: v.id("profiles"),
-    handle: v.string(),
-    name: v.string(),
-    hue: v.number(),
-    avatarUrl: v.union(v.string(), v.null()),
-  }),
-})
-
-const isActiveOwner = (p: Doc<"profiles"> | null) =>
+export const isActiveOwner = (p: Doc<"profiles"> | null) =>
   p?.role === "owner" && p.status === "active"
 
-function canSee(a: Doc<"artifacts">, viewer: Doc<"profiles"> | null) {
+export function canSee(a: Doc<"artifacts">, viewer: Doc<"profiles"> | null) {
   if (a.status === "live") return true
   if (a.status === "hidden")
     return viewer?._id === a.creatorId || isActiveOwner(viewer)
   return false
-}
-
-/** The public card shape, or null if its creator/category is gone or it's deleted. */
-async function toCard(ctx: QueryCtx, a: Doc<"artifacts">) {
-  if (a.status === "deleted") return null
-  const [category, creator, coverUrl] = await Promise.all([
-    ctx.db.get(a.categoryId),
-    ctx.db.get(a.creatorId),
-    a.coverStorageId ? ctx.storage.getUrl(a.coverStorageId) : null,
-  ])
-  if (!category || !creator) return null
-  return {
-    _id: a._id,
-    title: a.title,
-    pitch: a.pitch,
-    url: a.url,
-    cover: a.cover,
-    coverUrl,
-    embeddable: a.embeddable,
-    status: a.status,
-    postedAt: a.postedAt,
-    reviewCount: a.reviewCount,
-    starSum: a.starSum,
-    category: {
-      _id: category._id,
-      name: category.name,
-      slug: category.slug,
-      color: category.color,
-    },
-    creator: {
-      _id: creator._id,
-      handle: creator.handle,
-      name: creator.name,
-      hue: creator.hue,
-      avatarUrl: creator.avatarUrl ?? null,
-    },
-  }
 }
 
 /** Public: one artifact (respecting visibility) plus what the viewer may do with it. */
@@ -154,8 +92,7 @@ export const listByCreator = query({
       )
     ).flat()
     rows.sort((a, b) => b.postedAt - a.postedAt)
-    const cards = await Promise.all(rows.map((a) => toCard(ctx, a)))
-    return cards.filter((c) => c !== null)
+    return await toCards(ctx, rows)
   },
 })
 

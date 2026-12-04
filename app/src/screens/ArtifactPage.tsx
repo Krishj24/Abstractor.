@@ -50,6 +50,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { relativeDate } from "@/lib/gallery"
 import { type ArtifactCardData, averageStars, MIN_REVIEWS_FOR_RATING } from "@/lib/artifact-view"
 import { run, toastError } from "@/lib/errors"
+import { useVisit } from "@/lib/visits"
 import { personByHandle, reportReasons, reviewsFor } from "@/mock-data"
 import { useMutation, useQuery } from "convex/react"
 import { api } from "../../convex/_generated/api"
@@ -240,6 +241,8 @@ export default function ArtifactPage() {
     result ? { handle: result.artifact.creator.handle } : "skip"
   )
   const removeArtifact = useMutation(api.artifacts.remove)
+  // Count the visit and the time spent (creators' own visits are ignored server-side).
+  useVisit(result?.artifact._id, { reportBounce: true })
 
   if (result === undefined) {
     return (
