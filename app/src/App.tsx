@@ -15,6 +15,7 @@ import FolderPage from "@/screens/FolderPage"
 import Folders from "@/screens/Folders"
 import Landing from "@/screens/Landing"
 import Leaderboards from "@/screens/Leaderboards"
+import NotFound from "@/screens/NotFound"
 import Profile from "@/screens/Profile"
 import Settings from "@/screens/Settings"
 import Submit from "@/screens/Submit"
@@ -52,6 +53,7 @@ function AnimatedRoutes() {
           <Route path="/folders/:id" element={<FolderPage />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/admin" element={<Admin />} />
+        <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
     </AnimatePresence>

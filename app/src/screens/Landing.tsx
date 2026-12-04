@@ -41,7 +41,7 @@ function PullArrow({ onLaunch }: { onLaunch: () => void }) {
   const springBack = () => animate(x, 0, { type: "spring", stiffness: 520, damping: 16 })
 
   return (
-    <div className="absolute top-1/2 right-6 z-10 flex -translate-y-1/2 flex-col items-center md:right-10">
+    <div className="absolute right-6 bottom-24 z-10 flex flex-row-reverse items-center gap-3 md:top-1/2 md:right-10 md:bottom-auto md:-translate-y-1/2 md:flex-col md:gap-0">
       <div className="relative size-16 md:size-20">
         <motion.div
           aria-hidden
@@ -76,7 +76,7 @@ function PullArrow({ onLaunch }: { onLaunch: () => void }) {
       <motion.p
         aria-hidden
         style={{ opacity: hintOpacity }}
-        className="mt-3 w-28 animate-nudge text-center font-hand text-base leading-tight text-muted-foreground"
+        className="w-28 animate-nudge text-right font-hand md:mt-3 md:text-center text-base leading-tight text-muted-foreground"
       >
         pull the arrow, and release
       </motion.p>
@@ -202,7 +202,8 @@ export default function Landing() {
         </p>
         <Headline light="Wander" bold="in." className="md:text-8xl" />
         <p className="mt-4 text-sm font-medium tracking-tight text-foreground/70">
-          Hover a tile to peek. Click to try it.
+          <span className="md:hidden">Tap a tile to try it.</span>
+          <span className="hidden md:inline">Hover a tile to peek. Click to try it.</span>
         </p>
         <p className="mt-4 text-sm text-balance text-muted-foreground md:text-base">
           Tools, toys, games and gloriously useless experiments from developers and vibe coders. Try them live. Keep the
