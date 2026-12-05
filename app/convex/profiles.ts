@@ -184,6 +184,7 @@ const RESERVED_HANDLES = new Set([
   "me",
   "new",
   "edit",
+  "messages",
 ])
 
 function slugify(s: string) {

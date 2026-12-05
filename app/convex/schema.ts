@@ -201,4 +201,35 @@ export default defineSchema({
     day: v.string(),
     finishedAt: v.number(),
   }).index("by_day", ["day"]),
+
+  /** followerId follows followeeId. A mutual pair is a "connection". */
+  follows: defineTable({
+    followerId: v.id("profiles"),
+    followeeId: v.id("profiles"),
+  })
+    .index("by_followerId_and_followeeId", ["followerId", "followeeId"])
+    .index("by_followeeId", ["followeeId"]),
+
+  /** One chat thread per pair of connected people. userA is the lower id string. */
+  conversations: defineTable({
+    userA: v.id("profiles"),
+    userB: v.id("profiles"),
+    lastMessageAt: v.number(),
+    lastSenderId: v.id("profiles"),
+    lastPreview: v.string(),
+    /** Last time each side opened the thread (for unread counts). */
+    readAtA: v.number(),
+    readAtB: v.number(),
+  })
+    .index("by_userA_and_userB", ["userA", "userB"])
+    .index("by_userA_and_lastMessageAt", ["userA", "lastMessageAt"])
+    .index("by_userB_and_lastMessageAt", ["userB", "lastMessageAt"]),
+
+  /** A chat message: a note, an artifact being shared, or both. */
+  messages: defineTable({
+    conversationId: v.id("conversations"),
+    senderId: v.id("profiles"),
+    note: v.string(),
+    artifactId: v.optional(v.id("artifacts")),
+  }).index("by_conversationId", ["conversationId"]),
 })

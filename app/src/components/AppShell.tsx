@@ -39,6 +39,7 @@ const nav = [
   { to: "/drift", label: "Drift" },
   { to: "/boards", label: "Charts" },
   { to: "/folders", label: "My folders", needsAccount: true },
+  { to: "/messages", label: "Messages", needsAccount: true },
 ]
 
 function Search({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -91,6 +92,7 @@ function Search({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boole
 function NavLinks({ onNavigate, className }: { onNavigate?: () => void; className?: string }) {
   const { me, requireSignIn } = useSession()
   const navigate = useNavigate()
+  const unread = useQuery(api.messages.unreadCount, me ? {} : "skip") ?? 0
   return (
     <nav className={cn("flex items-center", className)}>
       {nav.map((item, i) => (
@@ -114,6 +116,7 @@ function NavLinks({ onNavigate, className }: { onNavigate?: () => void; classNam
             }
           >
             {item.label}
+            {item.to === "/messages" && unread > 0 && <span className="ml-1.5 inline-block size-2 rounded-full bg-glow align-middle" />}
           </NavLink>
         </React.Fragment>
       ))}

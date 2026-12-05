@@ -45,6 +45,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { ArtifactCard, PersonAvatar, SectionHeading, Stars } from "@/components/gallery-bits"
 import { SaveButton } from "@/components/SaveButton"
+import { SendButton } from "@/components/SendButton"
 import { useSession } from "@/components/session"
 import { Skeleton } from "@/components/ui/skeleton"
 import { relativeDate } from "@/lib/gallery"
@@ -357,6 +358,7 @@ export default function ArtifactPage() {
         <SectionHeading index="01" title="Try it">
           <div className="flex items-center gap-2">
             {a.status === "live" && <SaveButton artifact={{ id: a._id, title: a.title }} />}
+            {a.status === "live" && <SendButton artifact={{ id: a._id, title: a.title }} />}
             <Button variant="outline" className="rounded-full" onClick={() => navigate(`/drift?from=${a._id}`)}>
               <WindIcon /> Drift from here
             </Button>

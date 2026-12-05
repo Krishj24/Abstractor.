@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { ArtifactCard, Masonry, PersonAvatar, SectionHeading } from "@/components/gallery-bits"
 import { Skeleton } from "@/components/ui/skeleton"
+import { FollowButton } from "@/components/FollowButton"
 import { useSession } from "@/components/session"
 import { relativeDate } from "@/lib/gallery"
 import { useQuery } from "convex/react"
@@ -22,6 +23,7 @@ export default function Profile() {
   const person = useQuery(api.profiles.getByHandle, { handle })
   const mine = useQuery(api.artifacts.listByCreator, { handle })
   const ranks = useQuery(api.boards.creatorRank, { handle })
+  const social = useQuery(api.follows.status, { handle })
 
   if (person === undefined) {
     return (
@@ -64,6 +66,12 @@ export default function Profile() {
               @{person.handle} · joined {relativeDate(person.joinedAt)}
             </p>
             <p className="max-w-md text-muted-foreground">{person.bio}</p>
+            {social && (
+              <p className="font-mono text-xs text-muted-foreground">
+                {social.followers} follower{social.followers === 1 ? "" : "s"} · {social.followingCount} following
+              </p>
+            )}
+            {!isMe && person.status === "active" && <FollowButton handle={person.handle} name={person.name} />}
             <div className="flex flex-wrap gap-2 pt-1">
               {links.map((l) => (
                 <Button key={l.label} variant="outline" size="sm" className="rounded-full" asChild>

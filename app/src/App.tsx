@@ -16,6 +16,7 @@ import Feed from "@/screens/Feed"
 import FolderPage from "@/screens/FolderPage"
 import Folders from "@/screens/Folders"
 import Landing from "@/screens/Landing"
+import Messages from "@/screens/Messages"
 import Leaderboards from "@/screens/Leaderboards"
 import NotFound from "@/screens/NotFound"
 import Profile from "@/screens/Profile"
@@ -54,6 +55,8 @@ function AnimatedRoutes() {
           <Route path="/boards" element={<Leaderboards />} />
           <Route path="/folders" element={<Folders />} />
           <Route path="/folders/:id" element={<FolderPage />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/messages/:handle" element={<Messages />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<NotFound />} />
