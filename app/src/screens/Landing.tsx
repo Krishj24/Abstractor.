@@ -127,7 +127,7 @@ function PullArrow({ onLaunch, depth }: { onLaunch: () => boolean; depth: Motion
 
 export default function Landing() {
   const navigate = useNavigate()
-  const { requireSignIn, signIn, signInTo, signUpTo, viewAs } = useSession()
+  const { requireSignIn, signIn, signInTo, signUpTo, viewAs, isLoading } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
   // How far the arrow is pulled (0..1). The backdrop zooms out and blurs with it.
   const depth = useMotionValue(0)
@@ -205,7 +205,7 @@ export default function Landing() {
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          {viewAs === "signed-out" ? (
+          {isLoading ? null : viewAs === "signed-out" ? (
             <>
               <Button variant="ghost" size="sm" className="rounded-full" onClick={() => requireSignIn("join Abstractor")}>
                 Join
@@ -315,7 +315,10 @@ export default function Landing() {
         </p>
         <Headline light="Wander" bold="in." className="md:text-8xl" />
         <p className="mt-4 text-sm font-medium tracking-tight text-foreground/70">
-          {!signedIn ? (
+          {isLoading ? (
+            // Still finding out whether there's a saved login: don't claim they're signed out.
+            <>{" "}</>
+          ) : !signedIn ? (
             tiles.length === 0 ? (
               <>Log in to step inside.</>
             ) : (
