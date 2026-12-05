@@ -33,6 +33,7 @@ import { api } from "../../convex/_generated/api"
 // magazine-style top bar. No sidebar.
 
 const nav = [
+  { to: "/", label: "Wander in" },
   { to: "/feed", label: "Gallery" },
   { to: "/drift", label: "Drift" },
   { to: "/boards", label: "Charts" },
@@ -96,6 +97,7 @@ function NavLinks({ onNavigate, className }: { onNavigate?: () => void; classNam
           {i > 0 && <span className="hidden px-4 text-muted-foreground/40 md:inline">|</span>}
           <NavLink
             to={item.to}
+            end={item.to === "/"}
             onClick={(e) => {
               if (item.needsAccount && !me) {
                 e.preventDefault()

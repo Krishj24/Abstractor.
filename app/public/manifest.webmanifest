@@ -3,7 +3,7 @@
   "name": "Abstractor",
   "short_name": "Abstractor",
   "description": "A gallery of things developers and vibe coders built. Drift through, try them live, see what's rising.",
-  "start_url": "/feed",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#4d0c1a",
