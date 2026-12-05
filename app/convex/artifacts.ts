@@ -98,7 +98,7 @@ export const listByCreator = query({
 
 // ─── Writes ────────────────────────────────────────────────────────────────
 
-function cleanUrl(raw: string) {
+export function cleanUrl(raw: string) {
   const s = raw.trim()
   let u: URL
   try {
@@ -112,7 +112,7 @@ function cleanUrl(raw: string) {
   return u.toString()
 }
 
-function cleanText(raw: string, label: string, max: number) {
+export function cleanText(raw: string, label: string, max: number) {
   const s = raw.trim()
   if (!s) fail("INVALID", `Add a ${label}.`)
   if (s.length > max)

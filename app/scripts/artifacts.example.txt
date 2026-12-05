@@ -1,0 +1,5 @@
+# url | title | pitch | category   (copy this file, replace the lines with your own)
+# categories: daily, office, fun, finance, dev, ai, games, toys, art, data, learn
+https://example.com/pomodoro | Tiny Pomodoro | A timer that gets out of your way and just counts. | daily
+https://example.com/regex | Regex Playground | Paste a pattern, see every match light up as you type. | dev
+https://example.com/snake | Snake, but sad | The classic, except the snake has feelings about it. | games

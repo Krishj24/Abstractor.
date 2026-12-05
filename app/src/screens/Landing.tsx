@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useQuery } from "convex/react"
-import { ArrowRightIcon, TrophyIcon } from "lucide-react"
+import { ArrowRightIcon, PlusIcon, TrophyIcon } from "lucide-react"
 import { animate, motion, useMotionValue, useTransform } from "motion/react"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -18,6 +18,9 @@ import { api } from "../../convex/_generated/api"
 const TILE_COUNT = 18
 /** How far a hovered tile rises, in screen pixels. */
 const LIFT = 28
+
+/** Room colours for the empty frames shown while nobody has posted yet. */
+const GHOST_COLORS = ["yellow", "sky", "pink", "green", "teal", "violet"]
 
 /** How far back the arrow can be pulled, and how far it must go to launch, in px. */
 const PULL_MAX = 160
@@ -103,6 +106,9 @@ export default function Landing() {
     return Array.from({ length: TILE_COUNT }, (_, i) => order[i % order.length])
   }, [recent, rooms])
 
+  // Loaded, and still nothing posted: hang empty frames on the ring instead of leaving it bare.
+  const bare = recent !== undefined && rooms !== undefined && tiles.length === 0
+
   // Each tile sits at its own angle on a ring that is itself turning, so "up" inside a
   // tile points away from the centre. On hover the ring pauses; read its angle then and
   // turn the screen's "up" into the tile's own frame, so the lift goes straight up.
@@ -150,13 +156,31 @@ export default function Landing() {
       {/* The ring stops turning only while a tile is under the cursor (or focused). */}
       <div
         ref={ringRef}
-        className="absolute top-[29%] left-1/2 size-[calc(var(--ring-r)*2)] animate-ring [--ring-r:min(30vw,calc(0.135*max(100svh,640px)))] has-[a:focus-visible]:animate-ring-paused has-[a:hover]:animate-ring-paused md:top-[60%] md:[--ring-r:min(48vw,max(320px,min(440px,calc(0.6*max(100svh,640px)_-_7.5rem))))]"
+        className="absolute top-[29%] left-1/2 size-[calc(var(--ring-r)*2)] animate-ring [--ring-r:min(30vw,calc(0.135*max(100svh,640px)))] has-[a:focus-visible]:animate-ring-paused has-[a:hover]:animate-ring-paused has-[button:focus-visible]:animate-ring-paused has-[button:hover]:animate-ring-paused md:top-[60%] md:[--ring-r:min(48vw,max(320px,min(440px,calc(0.6*max(100svh,640px)_-_7.5rem))))]"
         // Phones: a small ring in the empty space above the copy, with every other tile
         // dropped so the rest have room. From md up the radius is capped by width and by
         // height: the centre sits at 60% of the page, so the top tile should clear the
         // header (~7.5rem), and it never shrinks below 320px or the tiles would run into
         // the hero text.
       >
+        {bare &&
+          Array.from({ length: TILE_COUNT }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label="Post the first artifact"
+              onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}
+              className="group/ghost absolute top-1/2 left-1/2 -mt-[1.625rem] -ml-[1.625rem] block size-[3.25rem] cursor-pointer outline-none max-md:odd:hidden md:-mt-12 md:-ml-12 md:size-24"
+              style={{ transform: `rotate(${(360 / TILE_COUNT) * i}deg) translateY(calc(var(--ring-r) * -1))` }}
+            >
+              <div
+                className="grid size-full place-items-center rounded-[28%] border-2 border-dashed border-foreground/25 text-foreground/40 transition-[scale,border-color,color] duration-300 group-hover/ghost:scale-110 group-hover/ghost:border-foreground/60 group-hover/ghost:text-foreground group-focus-visible/ghost:scale-110 group-focus-visible/ghost:border-foreground motion-reduce:transition-none"
+                style={{ background: `color-mix(in oklab, var(--folder-${GHOST_COLORS[i % GHOST_COLORS.length]}) 22%, transparent)` }}
+              >
+                <PlusIcon className="size-5 md:size-6" />
+              </div>
+            </button>
+          ))}
         {tiles.map((a, i) => (
           <Link
             key={i}
@@ -203,8 +227,15 @@ export default function Landing() {
         </p>
         <Headline light="Wander" bold="in." className="md:text-8xl" />
         <p className="mt-4 text-sm font-medium tracking-tight text-foreground/70">
-          <span className="md:hidden">Tap a tile to try it.</span>
-          <span className="hidden md:inline">Hover a tile to peek. Click to try it.</span>
+          {bare ? (
+            <>The walls are bare. <span className="md:hidden">Tap</span>
+            <span className="hidden md:inline">Click</span> a frame to hang the first one.</>
+          ) : (
+            <>
+              <span className="md:hidden">Tap a tile to try it.</span>
+              <span className="hidden md:inline">Hover a tile to peek. Click to try it.</span>
+            </>
+          )}
         </p>
         <p className="mt-4 text-sm text-balance text-muted-foreground max-md:[@media(max-height:799px)]:hidden md:text-base">
           Tools, toys, games and gloriously useless experiments from developers and vibe coders. Try them live. Keep the

@@ -12,6 +12,7 @@ import { BlurFade } from "@/components/ui/blur-fade"
 import { Marquee } from "@/components/ui/marquee"
 import { cn } from "@/lib/utils"
 import { ArtifactCover } from "@/components/ArtifactCover"
+import { EmptyGalleryIntro } from "@/components/EmptyGallery"
 import { ArtifactCard, CoverStrip, HandNote, Headline, Masonry } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -211,103 +212,112 @@ export default function Feed() {
         </Alert>
       )}
 
-      {/* the wall */}
-      <section className="space-y-6">
-        {/* category pills — filled when picked, quiet otherwise */}
-        <div className="sticky top-24 z-20 md:top-32 -mx-2 rounded-full bg-board/85 px-2 py-2 backdrop-blur">
-          <ScrollArea className="w-full">
-            <div className="flex gap-1.5">
-              {["all", ...categories.map((c) => c.slug)].map((id) => {
-                const active = filter === id
-                return (
-                  <Button
-                    key={id}
-                    size="sm"
-                    variant={active ? "default" : "ghost"}
-                    className={cn("shrink-0 rounded-full px-4", !active && "text-muted-foreground")}
-                    onClick={() => setFilter(id)}
-                    aria-pressed={active}
-                  >
-                    {id === "all" ? "Everything" : categoryName(id)}
-                  </Button>
-                )
-              })}
-            </div>
-            <ScrollBar orientation="horizontal" className="invisible" />
-          </ScrollArea>
-        </div>
+      {/* nothing posted yet: say what this is for and leave frames for the first ones */}
+      {variant === "empty" && !feed?.failed && (
+        <EmptyGalleryIntro onPost={() => requireSignIn("post an artifact", () => navigate("/submit"))} />
+      )}
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            value={sort}
-            onValueChange={(v) => {
-              if (!v) return
-              setSort(v as FeedSort)
-              if (v === "random") setSeed(randomSeed())
-            }}
-          >
-            {feedSorts.map((s) => (
-              <ToggleGroupItem key={s.id} value={s.id} className="px-3">
-                {s.id === "for-you" && variant === "newcomer" ? "Mixed" : s.label}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          {variant === "taste" && filter === "all" && sort === "for-you" && (
-            <div className="flex items-center gap-2">
-              <Switch id="why" checked={showWhy} onCheckedChange={setShowWhy} />
-              <Label htmlFor="why" className="text-xs text-muted-foreground">
-                Show why ({FEED_MIX.taste * 100}% your taste · {FEED_MIX.between * 100}% in between · {FEED_MIX.wildcard * 100}%
-                wildcard)
-              </Label>
+      {(variant !== "empty" || feed?.failed) && (
+        <>
+          {/* the wall */}
+          <section className="space-y-6">
+            {/* category pills — filled when picked, quiet otherwise */}
+            <div className="sticky top-24 z-20 md:top-32 -mx-2 rounded-full bg-board/85 px-2 py-2 backdrop-blur">
+              <ScrollArea className="w-full">
+                <div className="flex gap-1.5">
+                  {["all", ...categories.map((c) => c.slug)].map((id) => {
+                    const active = filter === id
+                    return (
+                      <Button
+                        key={id}
+                        size="sm"
+                        variant={active ? "default" : "ghost"}
+                        className={cn("shrink-0 rounded-full px-4", !active && "text-muted-foreground")}
+                        onClick={() => setFilter(id)}
+                        aria-pressed={active}
+                      >
+                        {id === "all" ? "Everything" : categoryName(id)}
+                      </Button>
+                    )
+                  })}
+                </div>
+                <ScrollBar orientation="horizontal" className="invisible" />
+              </ScrollArea>
             </div>
-          )}
-        </div>
 
-        {loading ? (
-          <Masonry>
-            {Array.from({ length: 10 }).map((_, i) => (
-              <Skeleton key={i} className={cn("w-full rounded-3xl", i % 3 === 0 ? "aspect-[4/5]" : i % 3 === 1 ? "aspect-square" : "aspect-[4/3]")} />
-            ))}
-          </Masonry>
-        ) : items.length === 0 ? (
-          <Empty className="min-h-[45vh] rounded-3xl border-2 border-dashed">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <WindIcon />
-              </EmptyMedia>
-              <EmptyTitle>
-                {feed.failed ? "The gallery didn't load." : filter === "all" ? "Nothing here yet." : "Nothing in this room yet."}
-              </EmptyTitle>
-              <EmptyDescription>{feed.failed ? "Try reshuffling in a moment." : "Be the first to post."}</EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              {feed.failed ? (
-                <Button className="rounded-full" onClick={() => setSeed(randomSeed())}>
-                  <ShuffleIcon /> Try again
-                </Button>
-              ) : (
-                <Button className="rounded-full" onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}>
-                  Post the first artifact
-                </Button>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                size="sm"
+                value={sort}
+                onValueChange={(v) => {
+                  if (!v) return
+                  setSort(v as FeedSort)
+                  if (v === "random") setSeed(randomSeed())
+                }}
+              >
+                {feedSorts.map((s) => (
+                  <ToggleGroupItem key={s.id} value={s.id} className="px-3">
+                    {s.id === "for-you" && variant === "newcomer" ? "Mixed" : s.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+              {variant === "taste" && filter === "all" && sort === "for-you" && (
+                <div className="flex items-center gap-2">
+                  <Switch id="why" checked={showWhy} onCheckedChange={setShowWhy} />
+                  <Label htmlFor="why" className="text-xs text-muted-foreground">
+                    Show why ({FEED_MIX.taste * 100}% your taste · {FEED_MIX.between * 100}% in between · {FEED_MIX.wildcard * 100}%
+                    wildcard)
+                  </Label>
+                </div>
               )}
-            </EmptyContent>
-          </Empty>
-        ) : (
-          <>
-            <Masonry>
-              {items.map(({ artifact, slot }, i) => (
-                <BlurFade key={`${seed}-${sort}-${filter}-${artifact._id}`} delay={Math.min(i, 8) * 0.04} inView>
-                  <ArtifactCard artifact={artifact} slot={slot} showSlot={showWhy && sort === "for-you"} />
-                </BlurFade>
-              ))}
-            </Masonry>
-            {feed.hasMore && <div ref={sentinel} aria-hidden />}
-          </>
-        )}
-      </section>
+            </div>
+
+            {loading ? (
+              <Masonry>
+                {Array.from({ length: 10 }).map((_, i) => (
+                  <Skeleton key={i} className={cn("w-full rounded-3xl", i % 3 === 0 ? "aspect-[4/5]" : i % 3 === 1 ? "aspect-square" : "aspect-[4/3]")} />
+                ))}
+              </Masonry>
+            ) : items.length === 0 ? (
+              <Empty className="min-h-[45vh] rounded-3xl border-2 border-dashed">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <WindIcon />
+                  </EmptyMedia>
+                  <EmptyTitle>
+                    {feed.failed ? "The gallery didn't load." : filter === "all" ? "Nothing here yet." : "Nothing in this room yet."}
+                  </EmptyTitle>
+                  <EmptyDescription>{feed.failed ? "Try reshuffling in a moment." : "Be the first to post."}</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  {feed.failed ? (
+                    <Button className="rounded-full" onClick={() => setSeed(randomSeed())}>
+                      <ShuffleIcon /> Try again
+                    </Button>
+                  ) : (
+                    <Button className="rounded-full" onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}>
+                      Post the first artifact
+                    </Button>
+                  )}
+                </EmptyContent>
+              </Empty>
+            ) : (
+              <>
+                <Masonry>
+                  {items.map(({ artifact, slot }, i) => (
+                    <BlurFade key={`${seed}-${sort}-${filter}-${artifact._id}`} delay={Math.min(i, 8) * 0.04} inView>
+                      <ArtifactCard artifact={artifact} slot={slot} showSlot={showWhy && sort === "for-you"} />
+                    </BlurFade>
+                  ))}
+                </Masonry>
+                {feed.hasMore && <div ref={sentinel} aria-hidden />}
+              </>
+            )}
+          </section>
+        </>
+      )}
     </div>
   )
 }
