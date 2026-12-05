@@ -53,7 +53,8 @@ createRoot(document.getElementById("root")!).render(
       }}
     >
       <ConvexProviderWithAuthKit client={convex} useAuth={useAuth}>
-        <ThemeProvider>
+        {/* Opens dark for everyone; the lights toggle still remembers a person's own pick. */}
+        <ThemeProvider defaultTheme="dark">
           <App />
         </ThemeProvider>
       </ConvexProviderWithAuthKit>

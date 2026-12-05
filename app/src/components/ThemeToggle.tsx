@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useTheme } from "@/components/theme-provider"
 
-/** Lights on / lights off. Remembered per browser; follows the system until you pick. */
+/** Lights on / lights off. Opens dark; remembers a browser's own pick. */
 export function ThemeToggle({ className }: { className?: string }) {
   const { theme, setTheme } = useTheme()
   const isDark =

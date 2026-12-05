@@ -16,6 +16,16 @@
     <meta property="og:description" content="A gallery of things developers and vibe coders built." />
     <meta property="og:image" content="/og-image.png" />
     <title>Abstractor.</title>
+    <!-- Dark before first paint (no light flash): unless this browser picked light, or "system" and the OS is light. Mirrors ThemeProvider. -->
+    <script>
+      try {
+        var t = localStorage.getItem("theme")
+        var light = t === "light" || (t === "system" && !matchMedia("(prefers-color-scheme: dark)").matches)
+        document.documentElement.classList.add(light ? "light" : "dark")
+      } catch (e) {
+        document.documentElement.classList.add("dark")
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
