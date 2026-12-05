@@ -1,7 +1,10 @@
 import type { CSSProperties } from "react"
 import { archiveTone, monoTone } from "@/lib/archive-palette"
 import { cn } from "@/lib/utils"
-import { type ArtifactLike, type ArtifactView, toArtifactView } from "@/lib/artifact-view"
+import type { ArtifactCardData } from "@/lib/artifact-view"
+
+/** All the cover needs: a full artifact card or a sneak-peek teaser both fit. */
+type CoverSource = { title: string; cover: ArtifactCardData["cover"]; coverUrl: string | null }
 
 // The uploaded cover image when there is one, over generated cover art (two hues + a motif)
 // that gives every artifact its own colour and is the fallback when nothing was uploaded.
@@ -12,7 +15,7 @@ const aspectClass = {
   wide: "aspect-[4/3]",
 } as const
 
-function coverStyle(a: ArtifactView): CSSProperties {
+function coverStyle(a: CoverSource): CSSProperties {
   const [h1, h2] = a.cover.hues
   const mono = h1 === h2 && h1 === 0
   const from = mono ? monoTone : archiveTone(h1)
@@ -50,12 +53,12 @@ export function ArtifactCover({
   className,
   showMonogram = true,
 }: {
-  artifact: ArtifactLike
+  artifact: CoverSource
   aspect?: keyof typeof aspectClass | "fill"
   className?: string
   showMonogram?: boolean
 }) {
-  const view = toArtifactView(artifact)
+  const view = artifact
   const a = aspect ?? view.cover.aspect
   return (
     <div

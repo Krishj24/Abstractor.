@@ -6,6 +6,7 @@ import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion,
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ArtifactCover } from "@/components/ArtifactCover"
+import { PeekDialog, type Peek } from "@/components/PeekDialog"
 import { Headline } from "@/components/gallery-bits"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
@@ -18,6 +19,17 @@ import { api } from "../../convex/_generated/api"
 const TILE_COUNT = 18
 /** How far a hovered tile rises, in screen pixels. */
 const LIFT = 28
+
+/** One tile on the ring: a member's artifact card, or a signed-out visitor's sneak peek. */
+type Tile = {
+  /** Artifact id: where a member's click goes, and how tiles are de-duplicated. */
+  key: string
+  title: string
+  cover: Peek["cover"]
+  coverUrl: string | null
+  /** Set for signed-out visitors: the teaser the preview card shows. */
+  peek?: Peek
+}
 
 /** Room colours for the empty frames shown while nobody has posted yet. */
 const GHOST_COLORS = ["yellow", "sky", "pink", "green", "teal", "violet"]
@@ -115,7 +127,7 @@ function PullArrow({ onLaunch, depth }: { onLaunch: () => boolean; depth: Motion
 
 export default function Landing() {
   const navigate = useNavigate()
-  const { requireSignIn, signIn, viewAs } = useSession()
+  const { requireSignIn, signIn, signInTo, signUpTo, viewAs } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
   // How far the arrow is pulled (0..1). The backdrop zooms out and blurs with it.
   const depth = useMotionValue(0)
@@ -140,20 +152,31 @@ export default function Landing() {
   // Members only: signed-out visitors see empty frames (the server returns nothing to them).
   const recent = useQuery(api.feed.recent, signedIn ? {} : "skip")
   const rooms = useQuery(api.feed.rooms, signedIn ? {} : "skip")
+  // Signed-out visitors get the sneak peek instead: this week's top artifacts as teasers (cover,
+  // title, pitch only). Clicking one opens a preview card; the live thing is for members.
+  const peeks = useQuery(api.peek.sneak, signedIn ? "skip" : {})
+  const [peeking, setPeeking] = React.useState<Peek | null>(null)
   const tiles = React.useMemo(() => {
     const seen = new Set<string>()
-    const pool = [...(recent ?? []), ...(rooms ?? []).flatMap((r) => r.covers)].filter((a) =>
-      seen.has(a._id) ? false : (seen.add(a._id), true)
-    )
-    if (pool.length === 0) return []
-    const order = shuffle(pool, 3)
+    const pool: Tile[] = signedIn
+      ? [...(recent ?? []), ...(rooms ?? []).flatMap((r) => r.covers)].map((a) => ({
+          key: a._id,
+          title: a.title,
+          cover: a.cover,
+          coverUrl: a.coverUrl,
+        }))
+      : (peeks ?? []).map((p) => ({ key: p._id, title: p.title, cover: p.cover, coverUrl: p.coverUrl, peek: p }))
+    const unique = pool.filter((t) => (seen.has(t.key) ? false : (seen.add(t.key), true)))
+    if (unique.length === 0) return []
+    const order = shuffle(unique, 3)
     return Array.from({ length: TILE_COUNT }, (_, i) => order[i % order.length])
-  }, [recent, rooms])
+  }, [signedIn, recent, rooms, peeks])
 
   // Loaded, and still nothing posted: hang empty frames on the ring instead of leaving it bare.
-  const bare = signedIn && recent !== undefined && rooms !== undefined && tiles.length === 0
-  // Empty frames also stand in for the covers while signed out.
-  const frames = bare || !signedIn
+  const bare = signedIn
+    ? recent !== undefined && rooms !== undefined && tiles.length === 0
+    : peeks !== undefined && tiles.length === 0
+  const frames = bare
 
   // Each tile sits at its own angle on a ring that is itself turning, so "up" inside a
   // tile points away from the centre. On hover the ring pauses; read its angle then and
@@ -233,40 +256,49 @@ export default function Landing() {
               </div>
             </button>
           ))}
-        {tiles.map((a, i) => (
-          <Link
-            key={i}
-            to={`/a/${a._id}`}
-            onPointerEnter={(e) => aimLift(e.currentTarget, i)}
-            onFocus={(e) => aimLift(e.currentTarget, i)}
-            className="group/tile absolute top-1/2 left-1/2 -mt-[1.625rem] -ml-[1.625rem] block size-[3.25rem] outline-none hover:z-10 focus-visible:z-10 max-md:odd:hidden md:-mt-12 md:-ml-12 md:size-24"
-            style={{
-              transform: `rotate(${(360 / TILE_COUNT) * i}deg) translateY(calc(var(--ring-r) * -1))`,
-            }}
-            aria-label={a.title}
-          >
-            {/* Pops out: lifts straight up the screen and grows, with a soft overshoot; settles back on leave. */}
-            <div className="size-full transition-[translate,scale,filter] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/tile:scale-125 group-hover/tile:drop-shadow-2xl group-hover/tile:[translate:var(--lift-x)_var(--lift-y)] group-focus-visible/tile:scale-125 group-focus-visible/tile:[translate:var(--lift-x)_var(--lift-y)] motion-reduce:transition-none">
-              <ArtifactCover
-                artifact={a}
-                aspect="square"
-                showMonogram={false}
-                className="size-full rounded-[28%] shadow-xl ring-4 ring-board transition-shadow duration-500 group-focus-visible/tile:ring-foreground"
-              />
-            </div>
+        {tiles.map((a, i) => {
+          const props = {
+            onPointerEnter: (e: React.PointerEvent<HTMLElement>) => aimLift(e.currentTarget, i),
+            onFocus: (e: React.FocusEvent<HTMLElement>) => aimLift(e.currentTarget, i),
+            className:
+              "group/tile absolute top-1/2 left-1/2 -mt-[1.625rem] -ml-[1.625rem] block size-[3.25rem] cursor-pointer outline-none hover:z-10 focus-visible:z-10 max-md:odd:hidden md:-mt-12 md:-ml-12 md:size-24",
+            style: { transform: `rotate(${(360 / TILE_COUNT) * i}deg) translateY(calc(var(--ring-r) * -1))` },
+            "aria-label": a.title,
+          }
+          const inner = (
+            <>
+              {/* Pops out: lifts straight up the screen and grows, with a soft overshoot; settles back on leave. */}
+              <div className="size-full transition-[translate,scale,filter] duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/tile:scale-125 group-hover/tile:drop-shadow-2xl group-hover/tile:[translate:var(--lift-x)_var(--lift-y)] group-focus-visible/tile:scale-125 group-focus-visible/tile:[translate:var(--lift-x)_var(--lift-y)] motion-reduce:transition-none">
+                <ArtifactCover
+                  artifact={a}
+                  aspect="square"
+                  showMonogram={false}
+                  className="size-full rounded-[28%] shadow-xl ring-4 ring-board transition-shadow duration-500 group-focus-visible/tile:ring-foreground"
+                />
+              </div>
 
-            {/* Title, level on screen: a zero-size pivot at the tile's centre, turned back upright. */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 left-1/2 size-0"
-              style={{ transform: "rotate(var(--unturn, 0rad))" }}
-            >
-              <span className="absolute bottom-[4.25rem] left-0 -translate-x-1/2 translate-y-1 rounded-full bg-background/85 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap opacity-0 shadow-lg ring-1 ring-border backdrop-blur transition-[opacity,translate] duration-300 ease-out group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-hover/tile:delay-100 group-focus-visible/tile:translate-y-0 group-focus-visible/tile:opacity-100 group-data-[label-below=true]/tile:top-[2.75rem] group-data-[label-below=true]/tile:bottom-auto md:bottom-[6.25rem] md:group-data-[label-below=true]/tile:bottom-auto">
-                {a.title}
-              </span>
-            </div>
-          </Link>
-        ))}
+              {/* Title, level on screen: a zero-size pivot at the tile's centre, turned back upright. */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-1/2 size-0"
+                style={{ transform: "rotate(var(--unturn, 0rad))" }}
+              >
+                <span className="absolute bottom-[4.25rem] left-0 -translate-x-1/2 translate-y-1 rounded-full bg-background/85 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap opacity-0 shadow-lg ring-1 ring-border backdrop-blur transition-[opacity,translate] duration-300 ease-out group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-hover/tile:delay-100 group-focus-visible/tile:translate-y-0 group-focus-visible/tile:opacity-100 group-data-[label-below=true]/tile:top-[2.75rem] group-data-[label-below=true]/tile:bottom-auto md:bottom-[6.25rem] md:group-data-[label-below=true]/tile:bottom-auto">
+                  {a.title}
+                </span>
+              </div>
+            </>
+          )
+          return a.peek ? (
+            <button key={i} type="button" onClick={() => setPeeking(a.peek!)} {...props}>
+              {inner}
+            </button>
+          ) : (
+            <Link key={i} to={`/a/${a.key}`} {...props}>
+              {inner}
+            </Link>
+          )
+        })}
       </div>
 
       {/* fade the bottom of the ring into the floor */}
@@ -280,7 +312,14 @@ export default function Landing() {
         <Headline light="Wander" bold="in." className="md:text-8xl" />
         <p className="mt-4 text-sm font-medium tracking-tight text-foreground/70">
           {!signedIn ? (
-            <>Log in to step inside.</>
+            tiles.length === 0 ? (
+              <>Log in to step inside.</>
+            ) : (
+              <>
+                <span className="md:hidden">Tap a tile for a sneak peek.</span>
+                <span className="hidden md:inline">Hover a tile to peek. Click for a closer look.</span>
+              </>
+            )
           ) : bare ? (
             <>The walls are bare. <span className="md:hidden">Tap</span>
             <span className="hidden md:inline">Click</span> a frame to hang the first one.</>
@@ -313,6 +352,8 @@ export default function Landing() {
 
       {/* big round arrow: pull it back like a slingshot and let go to fly into the gallery */}
       <PullArrow depth={depth} onLaunch={() => enter("/feed")} />
+
+      <PeekDialog peek={peeking} onClose={() => setPeeking(null)} onSignIn={signInTo} onSignUp={signUpTo} />
 
       <Tooltip>
         <TooltipTrigger asChild>

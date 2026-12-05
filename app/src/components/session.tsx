@@ -29,6 +29,9 @@ type SessionState = {
   requireSignIn: (reason: string, action?: () => void) => void
   signIn: () => void
   signUp: () => void
+  /** Same, but land on `path` afterwards instead of the current page. */
+  signInTo: (path: string) => void
+  signUpTo: (path: string) => void
   signOut: () => void
 }
 
@@ -65,10 +68,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const value = React.useMemo<SessionState>(() => {
     const v = signedIn ? viewer! : null
-    const signIn = () =>
-      void auth.signIn({ state: { returnTo: currentPath() } }).catch(toastError)
-    const signUp = () =>
-      void auth.signUp({ state: { returnTo: currentPath() } }).catch(toastError)
+    const signInTo = (path: string) =>
+      void auth.signIn({ state: { returnTo: path } }).catch(toastError)
+    const signUpTo = (path: string) =>
+      void auth.signUp({ state: { returnTo: path } }).catch(toastError)
+    const signIn = () => signInTo(currentPath())
+    const signUp = () => signUpTo(currentPath())
     return {
       isLoading,
       viewer: v,
@@ -87,6 +92,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       },
       signIn,
       signUp,
+      signInTo,
+      signUpTo,
       signOut: () => auth.signOut({ returnTo: window.location.origin }),
     }
   }, [auth, viewer, signedIn, isLoading, isAuthenticated])
