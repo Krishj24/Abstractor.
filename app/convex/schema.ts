@@ -210,6 +210,7 @@ export default defineSchema({
     .index("by_followerId_and_followeeId", ["followerId", "followeeId"])
     .index("by_followeeId", ["followeeId"]),
 
+  /** LEGACY (passphrase-based chat, replaced by chatDevices/chatThreads/chatMessages). Unused; safe to drop once empty. */
   /**
    * Each person's chat key pair. The public key is shared; the private key only ever leaves
    * the browser wrapped (encrypted) with a passphrase the server never sees.
@@ -257,4 +258,48 @@ export default defineSchema({
     senderPub: v.string(),
     recipientPub: v.string(),
   }).index("by_conversationId", ["conversationId"]),
+
+  /**
+   * One row per browser/device that can read chat. The private key is generated in the
+   * browser and never leaves it; only the public key is stored here.
+   */
+  chatDevices: defineTable({
+    profileId: v.id("profiles"),
+    deviceId: v.string(),
+    /** ECDH P-256 public key, raw, base64. */
+    publicKey: v.string(),
+    lastSeenAt: v.number(),
+  })
+    .index("by_profileId", ["profileId"])
+    .index("by_profileId_and_deviceId", ["profileId", "deviceId"]),
+
+  /** One chat thread per pair of connected people. userA is the lower id string. */
+  chatThreads: defineTable({
+    userA: v.id("profiles"),
+    userB: v.id("profiles"),
+    lastMessageAt: v.number(),
+    lastSenderId: v.id("profiles"),
+    /** Set right after the first message is stored. */
+    lastMessageId: v.optional(v.id("chatMessages")),
+    /** Last time each side opened the thread (for unread counts). */
+    readAtA: v.number(),
+    readAtB: v.number(),
+  })
+    .index("by_userA_and_userB", ["userA", "userB"])
+    .index("by_userA_and_lastMessageAt", ["userA", "lastMessageAt"])
+    .index("by_userB_and_lastMessageAt", ["userB", "lastMessageAt"]),
+
+  /**
+   * An end-to-end encrypted message. The note and any shared artifact are inside
+   * `ciphertext`, sealed with a one-off content key; that key is wrapped once per device of
+   * the sender and the recipient (`envelopes`). The server sees only who messaged whom, when.
+   */
+  chatMessages: defineTable({
+    threadId: v.id("chatThreads"),
+    senderId: v.id("profiles"),
+    senderPub: v.string(),
+    iv: v.string(),
+    ciphertext: v.string(),
+    envelopes: v.array(v.object({ deviceId: v.string(), iv: v.string(), key: v.string() })),
+  }).index("by_threadId", ["threadId"]),
 })

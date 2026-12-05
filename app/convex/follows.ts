@@ -37,8 +37,8 @@ const connectionShape = v.object({
   name: v.string(),
   hue: v.number(),
   avatarUrl: v.union(v.string(), v.null()),
-  /** Their chat public key; null until they've set up chat. */
-  chatKey: v.union(v.string(), v.null()),
+  /** They've opened the app since chat was added, so messages to them can be read. */
+  canChat: v.boolean(),
 })
 
 export function toPerson(p: Doc<"profiles">) {
@@ -145,11 +145,11 @@ export const connections = query({
           isFollowing(ctx, f.followeeId, me._id),
         ])
         if (!back || !them || them.status !== "active") return null
-        const key = await ctx.db
-          .query("chatKeys")
+        const device = await ctx.db
+          .query("chatDevices")
           .withIndex("by_profileId", (q) => q.eq("profileId", them._id))
-          .unique()
-        return { ...toPerson(them), chatKey: key?.publicKey ?? null }
+          .first()
+        return { ...toPerson(them), canChat: !!device }
       })
     )
     return out.filter((p) => p !== null).sort((a, b) => a.name.localeCompare(b.name))
