@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { PeekDialog, type Peek } from "@/components/PeekDialog"
 import { Headline } from "@/components/gallery-bits"
+import { MoodPicker } from "@/components/MoodPicker"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
@@ -204,6 +205,7 @@ export default function Landing() {
           ABSTRACTOR<span className="text-glow">.</span>
         </Link>
         <div className="flex items-center gap-2">
+          <MoodPicker />
           <ThemeToggle />
           {isLoading ? null : viewAs === "signed-out" ? (
             <>

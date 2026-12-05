@@ -9,6 +9,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { SaveButton } from "@/components/SaveButton"
+import { MoodPicker } from "@/components/MoodPicker"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { WallLabel } from "@/components/gallery-bits"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
@@ -127,6 +128,7 @@ export default function Drift() {
         </Button>
         <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">Drift</p>
         <div className="ml-auto flex items-center gap-2">
+          <MoodPicker />
           <ThemeToggle />
           <Select
             value={filter}

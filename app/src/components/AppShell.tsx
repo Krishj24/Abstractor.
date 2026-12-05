@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
+import { MoodPicker } from "@/components/MoodPicker"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useQuery } from "convex/react"
 import { api } from "../../convex/_generated/api"
@@ -151,6 +152,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <NavLinks className="absolute left-1/2 hidden -translate-x-1/2 lg:flex" />
 
           <div className="ml-auto flex items-center gap-2">
+            <MoodPicker />
             <ThemeToggle />
             <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setSearchOpen(true)} aria-label="Search">
               <SearchIcon />

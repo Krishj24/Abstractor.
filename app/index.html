@@ -22,6 +22,15 @@
         var t = localStorage.getItem("theme")
         var light = t === "light" || (t === "system" && !matchMedia("(prefers-color-scheme: dark)").matches)
         document.documentElement.classList.add(light ? "light" : "dark")
+        // A visitor's own mood (see src/lib/mood.ts) wins over the theme, before anything paints.
+        var m = JSON.parse(localStorage.getItem("mood-css") || "null")
+        if (m && m.vars) {
+          var root = document.documentElement
+          for (var k in m.vars) root.style.setProperty(k, m.vars[k])
+          root.style.colorScheme = m.dark ? "dark" : "light"
+          root.classList.remove("light", "dark")
+          root.classList.add(m.dark ? "dark" : "light")
+        }
       } catch (e) {
         document.documentElement.classList.add("dark")
       }

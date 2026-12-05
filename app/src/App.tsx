@@ -22,8 +22,8 @@ import Settings from "@/screens/Settings"
 import Submit from "@/screens/Submit"
 
 function ThemedToaster() {
-  const { theme } = useTheme()
-  return <Toaster theme={theme} position="bottom-center" />
+  const { isDark } = useTheme()
+  return <Toaster theme={isDark ? "dark" : "light"} position="bottom-center" />
 }
 
 const FULL_SCREEN = ["/", "/welcome", "/drift", "/callback"]
