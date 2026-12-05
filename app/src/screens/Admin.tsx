@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { useMutation, usePaginatedQuery, useQuery } from "convex/react"
 import { ArrowDownIcon, ArrowUpIcon, EyeIcon, MoreHorizontalIcon, PlusIcon, ShieldAlertIcon } from "lucide-react"
+import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
 import { Badge } from "@/components/ui/badge"
@@ -16,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -436,6 +438,111 @@ function PeopleTable() {
   )
 }
 
+function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+  return (
+    <Card size="sm">
+      <CardContent className="space-y-1">
+        <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">{label}</p>
+        <p className="text-3xl font-semibold tracking-tight tabular-nums">{value}</p>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+const shortDay = (day: string) =>
+  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+
+const signupConfig = { count: { label: "New members", color: "var(--chart-1)" } } satisfies ChartConfig
+const activityConfig = { visitors: { label: "Members active", color: "var(--chart-1)" } } satisfies ChartConfig
+
+function Overview() {
+  const stats = useQuery(api.admin.stats)
+  if (stats === undefined) return <Loading />
+
+  const { members, capped } = stats
+  const n = (v: number) => v.toLocaleString() + (capped && v >= 5000 ? "+" : "")
+  const quiet = stats.signups.every((d) => d.count === 0)
+
+  return (
+    <div className="space-y-8">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat label="Accounts" value={n(members.total)} hint={`${members.active} active · ${members.banned} banned`} />
+        <Stat label="Joined this week" value={n(members.last7)} hint={`${members.today} today · ${members.last30} in 30 days`} />
+        <Stat label="Active this week" value={n(stats.activeVisitors7d)} hint="members who opened an artifact" />
+        <Stat label="Open reports" value={stats.openReports} hint={stats.openReports ? "see the Reports tab" : "all clear"} />
+        <Stat label="Artifacts live" value={n(stats.artifacts.live)} hint={`${stats.artifacts.hidden} hidden`} />
+        <Stat label="Reviews" value={n(stats.reviews)} />
+        <Stat label="Saves" value={n(stats.saves)} />
+        <Stat label="Owners" value={members.owners} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>New accounts</CardTitle>
+            <CardDescription>Per day, last 30 days (UTC)</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={signupConfig} className="h-48 w-full">
+              <BarChart data={stats.signups} margin={{ left: 0, right: 0 }}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tickFormatter={shortDay} />
+                <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => shortDay(String(p?.[0]?.payload?.day ?? ""))} />} />
+                <Bar dataKey="count" fill="var(--color-count)" radius={3} />
+              </BarChart>
+            </ChartContainer>
+            {quiet && <p className="mt-2 text-xs text-muted-foreground">No sign-ups in the last 30 days.</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Members active</CardTitle>
+            <CardDescription>
+              Distinct members opening artifacts per day, last 7 days ·{" "}
+              {stats.activity.reduce((sum, d) => sum + d.opens, 0)} opens
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ChartContainer config={activityConfig} className="h-48 w-full">
+              <BarChart data={stats.activity}>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={shortDay} />
+                <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => shortDay(String(p?.[0]?.payload?.day ?? ""))} />} />
+                <Bar dataKey="visitors" fill="var(--color-visitors)" radius={3} />
+              </BarChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Latest to join</CardTitle>
+          <CardDescription>Everyone is in the People tab.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="divide-y">
+            {stats.latest.map((p) => (
+              <li key={p._id} className="flex items-center gap-3 py-2.5">
+                <PersonAvatar person={p} className="size-8" />
+                <Link to={`/u/${p.handle}`} className="min-w-0 flex-1 hover:underline">
+                  <span className="block truncate">{p.name}</span>
+                  <span className="block font-mono text-xs text-muted-foreground">@{p.handle}</span>
+                </Link>
+                <span className="text-sm text-muted-foreground">{relativeDate(p.joinedAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+      {capped && (
+        <p className="text-xs text-muted-foreground">Counts stop at 5,000 per figure; anything marked + is higher.</p>
+      )}
+    </div>
+  )
+}
+
 function AdminScreen() {
   const openCount = useQuery(api.admin.openReportCount) ?? 0
   return (
@@ -444,8 +551,9 @@ function AdminScreen() {
         <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">Admin · owner only</p>
         <h1 className="text-3xl font-semibold tracking-tight">Keeping the walls clean.</h1>
       </div>
-      <Tabs defaultValue="reports" className="space-y-6">
+      <Tabs defaultValue="overview" className="space-y-6">
         <TabsList className="rounded-full">
+          <TabsTrigger value="overview" className="rounded-full px-4">Overview</TabsTrigger>
           <TabsTrigger value="reports" className="rounded-full px-4">
             Reports {openCount > 0 && <Badge variant="secondary">{openCount}</Badge>}
           </TabsTrigger>
@@ -453,6 +561,9 @@ function AdminScreen() {
           <TabsTrigger value="categories" className="rounded-full px-4">Categories</TabsTrigger>
           <TabsTrigger value="people" className="rounded-full px-4">People</TabsTrigger>
         </TabsList>
+        <TabsContent value="overview" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
+          <Overview />
+        </TabsContent>
         <TabsContent value="reports" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
           <ReportsQueue />
         </TabsContent>

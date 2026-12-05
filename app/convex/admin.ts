@@ -530,3 +530,142 @@ export const unban = mutation({
     return null
   },
 })
+
+// ── overview stats ─────────────────────────────────────────────────────────
+
+/** Most rows any one stat will read. Past this the figure is shown as "N+". */
+const STATS_CAP = 5000
+const SIGNUP_DAYS = 30
+const ACTIVITY_DAYS = 7
+const DAY_MS = 86_400_000
+
+const utcDayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
+/** Owner: headline numbers for the Overview tab. Bounded reads; `capped` says if any were cut short. */
+export const stats = query({
+  args: {},
+  returns: v.object({
+    members: v.object({
+      total: v.number(),
+      active: v.number(),
+      banned: v.number(),
+      owners: v.number(),
+      today: v.number(),
+      last7: v.number(),
+      last30: v.number(),
+    }),
+    signups: v.array(v.object({ day: v.string(), count: v.number() })),
+    activity: v.array(
+      v.object({ day: v.string(), visitors: v.number(), opens: v.number() })
+    ),
+    activeVisitors7d: v.number(),
+    artifacts: v.object({ live: v.number(), hidden: v.number() }),
+    reviews: v.number(),
+    saves: v.number(),
+    openReports: v.number(),
+    latest: v.array(
+      v.object({
+        _id: v.id("profiles"),
+        handle: v.string(),
+        name: v.string(),
+        hue: v.number(),
+        avatarUrl: v.union(v.string(), v.null()),
+        joinedAt: v.number(),
+      })
+    ),
+    capped: v.boolean(),
+  }),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const now = Date.now()
+    let capped = false
+    const bounded = <T>(rows: T[]) => {
+      if (rows.length > STATS_CAP) {
+        capped = true
+        return rows.slice(0, STATS_CAP)
+      }
+      return rows
+    }
+
+    // People: newest first, so the recent windows are always inside the scan.
+    const profiles = bounded(
+      await ctx.db.query("profiles").order("desc").take(STATS_CAP + 1)
+    )
+    const since = (days: number) => now - days * DAY_MS
+    const signupCounts = new Map<string, number>()
+    for (const p of profiles) {
+      const d = utcDayOf(p._creationTime)
+      signupCounts.set(d, (signupCounts.get(d) ?? 0) + 1)
+    }
+    const signups = Array.from({ length: SIGNUP_DAYS }, (_, i) => {
+      const day = utcDayOf(now - (SIGNUP_DAYS - 1 - i) * DAY_MS)
+      return { day, count: signupCounts.get(day) ?? 0 }
+    })
+
+    // Visits: one row per member per artifact per day, so distinct visitorKeys = active members.
+    const activity: { day: string; visitors: number; opens: number }[] = []
+    const weekVisitors = new Set<string>()
+    for (let i = ACTIVITY_DAYS - 1; i >= 0; i--) {
+      const day = utcDayOf(now - i * DAY_MS)
+      const rows = bounded(
+        await ctx.db
+          .query("visits")
+          .withIndex("by_day", (q) => q.eq("day", day))
+          .take(STATS_CAP + 1)
+      )
+      const keys = new Set(rows.map((r) => r.visitorKey))
+      keys.forEach((k) => weekVisitors.add(k))
+      activity.push({ day, visitors: keys.size, opens: rows.length })
+    }
+
+    const count = async (
+      table: "reviews" | "saves"
+    ): Promise<number> => bounded(await ctx.db.query(table).take(STATS_CAP + 1)).length
+    const artifactCount = async (status: "live" | "hidden") =>
+      bounded(
+        await ctx.db
+          .query("artifacts")
+          .withIndex("by_status_and_postedAt", (q) => q.eq("status", status))
+          .take(STATS_CAP + 1)
+      ).length
+
+    const [reviews, saves, live, hidden, reports] = await Promise.all([
+      count("reviews"),
+      count("saves"),
+      artifactCount("live"),
+      artifactCount("hidden"),
+      ctx.db
+        .query("reports")
+        .withIndex("by_status", (q) => q.eq("status", "open"))
+        .take(QUEUE_SCAN),
+    ])
+
+    return {
+      members: {
+        total: profiles.length,
+        active: profiles.filter((p) => p.status === "active").length,
+        banned: profiles.filter((p) => p.status === "banned").length,
+        owners: profiles.filter((p) => p.role === "owner").length,
+        today: signupCounts.get(utcDayOf(now)) ?? 0,
+        last7: profiles.filter((p) => p._creationTime >= since(7)).length,
+        last30: profiles.filter((p) => p._creationTime >= since(30)).length,
+      },
+      signups,
+      activity,
+      activeVisitors7d: weekVisitors.size,
+      artifacts: { live, hidden },
+      reviews,
+      saves,
+      openReports: new Set(reports.map((r) => r.artifactId)).size,
+      latest: profiles.slice(0, 6).map((p) => ({
+        _id: p._id,
+        handle: p.handle,
+        name: p.name,
+        hue: p.hue,
+        avatarUrl: p.avatarUrl ?? null,
+        joinedAt: p._creationTime,
+      })),
+      capped,
+    }
+  },
+})
