@@ -2,7 +2,7 @@ import * as React from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useQuery } from "convex/react"
 import { ArrowRightIcon, PlusIcon, TrophyIcon } from "lucide-react"
-import { animate, motion, useMotionValue, useTransform } from "motion/react"
+import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type MotionValue } from "motion/react"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ArtifactCover } from "@/components/ArtifactCover"
@@ -26,10 +26,22 @@ const GHOST_COLORS = ["yellow", "sky", "pink", "green", "teal", "violet"]
 const PULL_MAX = 160
 const PULL_LAUNCH = 90
 
-/** `onLaunch` returns false when it didn't go anywhere (e.g. a sign-in prompt opened instead). */
-function PullArrow({ onLaunch }: { onLaunch: () => boolean }) {
+/** How far the backdrop pulls away at full pull: scale it shrinks to, and blur in px. */
+const DEPTH_SCALE = 0.8
+const DEPTH_BLUR = 8
+
+/**
+ * `depth` (0..1) is how far the arrow is pulled; the page behind it zooms out and blurs by that amount.
+ * `onLaunch` returns false when it didn't go anywhere (e.g. a sign-in prompt opened instead).
+ */
+function PullArrow({ onLaunch, depth }: { onLaunch: () => boolean; depth: MotionValue<number> }) {
   const x = useMotionValue(0)
   const [launching, setLaunching] = React.useState(false)
+  // While the launch / spring-back animations drive `depth` themselves, the arrow doesn't.
+  const driving = React.useRef(false)
+  useMotionValueEvent(x, "change", (v) => {
+    if (!driving.current) depth.set(Math.min(1, Math.max(0, -v / PULL_MAX)))
+  })
   const dragged = React.useRef(false)
   // The band runs from the arrow back to where it rests; it tightens as you pull.
   const band = useTransform(x, (v) => Math.max(0, -v))
@@ -39,15 +51,23 @@ function PullArrow({ onLaunch }: { onLaunch: () => boolean }) {
 
   const launch = () => {
     setLaunching(true)
+    driving.current = true
     // Snap forward off the right edge, then the page zooms through to the gallery.
+    animate(depth, 1, { duration: 0.42, ease: [0.5, 0, 0.75, 0] })
     animate(x, window.innerWidth, { duration: 0.42, ease: [0.5, 0, 0.75, 0] }).then(() => {
       if (onLaunch()) return
-      // Didn't go in: bring the arrow back so it can be pulled again.
+      // Didn't go in: bring the arrow and the backdrop back so it can be pulled again.
       setLaunching(false)
       springBack()
     })
   }
-  const springBack = () => animate(x, 0, { type: "spring", stiffness: 520, damping: 16 })
+  const springBack = () => {
+    driving.current = true
+    animate(depth, 0, { type: "spring", stiffness: 520, damping: 30 })
+    animate(x, 0, { type: "spring", stiffness: 520, damping: 16 }).then(() => {
+      driving.current = false
+    })
+  }
 
   return (
     <div className="absolute right-[5.25rem] bottom-7 z-10 flex flex-row-reverse items-center gap-3 md:top-1/2 md:right-10 md:bottom-auto md:-translate-y-1/2 md:flex-col md:gap-0">
@@ -97,6 +117,11 @@ export default function Landing() {
   const navigate = useNavigate()
   const { requireSignIn, signIn, viewAs } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
+  // How far the arrow is pulled (0..1). The backdrop zooms out and blurs with it.
+  const depth = useMotionValue(0)
+  const reduceMotion = useReducedMotion()
+  const backdropScale = useTransform(depth, (d) => (reduceMotion ? 1 : 1 - d * (1 - DEPTH_SCALE)))
+  const backdropBlur = useTransform(depth, (d) => (d < 0.01 ? "none" : `blur(${(d * DEPTH_BLUR).toFixed(2)}px)`))
   const signedIn = viewAs !== "signed-out"
 
   // The gallery is members-only: every way in asks signed-out visitors to log in first.
@@ -173,6 +198,8 @@ export default function Landing() {
         </div>
       </header>
 
+      {/* Everything behind the arrow zooms out and blurs as it's pulled. */}
+      <motion.div className="absolute inset-0" style={{ scale: backdropScale, filter: backdropBlur, originY: 0.55 }}>
       {/* the turning arc */}
       {/* The ring stops turning only while a tile is under the cursor (or focused). */}
       <div
@@ -278,12 +305,14 @@ export default function Landing() {
         </div>
       </div>
 
+      </motion.div>
+
       <p className="pointer-events-none absolute inset-x-0 bottom-6 z-10 text-center font-mono text-xs text-muted-foreground max-md:hidden">
         © {new Date().getFullYear()} Krish
       </p>
 
       {/* big round arrow: pull it back like a slingshot and let go to fly into the gallery */}
-      <PullArrow onLaunch={() => enter("/feed")} />
+      <PullArrow depth={depth} onLaunch={() => enter("/feed")} />
 
       <Tooltip>
         <TooltipTrigger asChild>
