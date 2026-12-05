@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/button"
 import { Headline } from "@/components/gallery-bits"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
+import Landing from "@/screens/Landing"
 
 // The gallery is members-only. Wrap any screen that shows gallery content in this: it
-// renders the screen only for a signed-in, active member. Signed-out visitors get a sign-in
-// page right where they are (so a shared /a/:id link works once they log in: sign-in sends
+// renders the screen only for a signed-in, active member. Signed-out visitors get the sneak-peek
+// front page right where they are (so a shared /a/:id link works once they log in: sign-in sends
 // them back to the same path). This is the UI half; the Convex reads enforce the same rule
 // on the server (convex/lib/auth.ts › getActiveMember), so skipping the UI gets nothing.
 
@@ -26,7 +27,7 @@ function GateFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function RequireMember({ children }: { children: React.ReactNode }) {
-  const { isLoading, viewer, signIn, signUp, signOut } = useSession()
+  const { isLoading, viewer, signOut } = useSession()
 
   if (isLoading)
     return (
@@ -38,26 +39,10 @@ export function RequireMember({ children }: { children: React.ReactNode }) {
       </div>
     )
 
-  if (!viewer)
-    return (
-      <GateFrame>
-        <p className="mb-4 font-mono text-[0.7rem] tracking-[0.3em] text-muted-foreground uppercase">
-          Members only
-        </p>
-        <Headline light="Step" bold="inside." className="md:text-8xl" />
-        <p className="mt-4 max-w-sm text-sm text-balance text-muted-foreground md:text-base">
-          Log in, or make a free account, to wander the gallery and try what people built.
-        </p>
-        <div className="mt-8 flex items-center gap-3">
-          <Button className="rounded-full px-5" onClick={signIn}>
-            Log in
-          </Button>
-          <Button variant="outline" className="rounded-full px-5" onClick={signUp}>
-            Create an account
-          </Button>
-        </div>
-      </GateFrame>
-    )
+  // Signed out (never signed in, signed out just now, or the session ran out): the same sneak-peek
+  // front page everyone starts on. Its log in / join buttons return to this path, so a shared
+  // /a/:id link still lands on the artifact once they're in.
+  if (!viewer) return <Landing />
 
   if (viewer.status === "banned")
     return (

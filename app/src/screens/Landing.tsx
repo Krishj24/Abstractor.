@@ -283,8 +283,10 @@ export default function Landing() {
                 className="pointer-events-none absolute top-1/2 left-1/2 size-0"
                 style={{ transform: "rotate(var(--unturn, 0rad))" }}
               >
-                <span className="absolute bottom-[4.25rem] left-0 -translate-x-1/2 translate-y-1 rounded-full bg-background/85 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap opacity-0 shadow-lg ring-1 ring-border backdrop-blur transition-[opacity,translate] duration-300 ease-out group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-hover/tile:delay-100 group-focus-visible/tile:translate-y-0 group-focus-visible/tile:opacity-100 group-data-[label-below=true]/tile:top-[2.75rem] group-data-[label-below=true]/tile:bottom-auto md:bottom-[6.25rem] md:group-data-[label-below=true]/tile:bottom-auto">
+                <span className="absolute bottom-[4.25rem] left-0 -translate-x-1/2 translate-y-1 rounded-2xl bg-background/85 px-3.5 py-1.5 text-center text-sm font-medium whitespace-nowrap opacity-0 shadow-lg ring-1 ring-border backdrop-blur transition-[opacity,translate] duration-300 ease-out group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-hover/tile:delay-100 group-focus-visible/tile:translate-y-0 group-focus-visible/tile:opacity-100 group-data-[label-below=true]/tile:top-[2.75rem] group-data-[label-below=true]/tile:bottom-auto md:bottom-[6.25rem] md:group-data-[label-below=true]/tile:bottom-auto">
                   {a.title}
+                  {/* Say what a click does, so nobody has to find out by trying. */}
+                  <span className="block text-xs font-normal text-muted-foreground">Click to try it →</span>
                 </span>
               </div>
             </>
@@ -316,8 +318,8 @@ export default function Landing() {
               <>Log in to step inside.</>
             ) : (
               <>
-                <span className="md:hidden">Tap a tile for a sneak peek.</span>
-                <span className="hidden md:inline">Hover a tile to peek. Click for a closer look.</span>
+                <span className="md:hidden">Tap any tile to try it out.</span>
+                <span className="hidden md:inline">Click any tile to try it out.</span>
               </>
             )
           ) : bare ? (
@@ -325,8 +327,8 @@ export default function Landing() {
             <span className="hidden md:inline">Click</span> a frame to hang the first one.</>
           ) : (
             <>
-              <span className="md:hidden">Tap a tile to try it.</span>
-              <span className="hidden md:inline">Hover a tile to peek. Click to try it.</span>
+              <span className="md:hidden">Tap any tile to try it out.</span>
+              <span className="hidden md:inline">Click any tile to try it out.</span>
             </>
           )}
         </p>

@@ -55,17 +55,17 @@ export function PeekDialog({
               </p>
               <div className="rounded-xl border border-dashed p-4">
                 <p className="flex items-center gap-2 text-sm font-medium">
-                  <LockIcon className="size-4" /> Try it live inside
+                  <LockIcon className="size-4" /> Trying it needs a free account
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  An account is free. Log in or sign up and you'll land right on this one.
+                  Sign up in a few seconds and you'll land right on {peek.title}, ready to use.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button className="rounded-full px-5" onClick={() => onSignUp(to)}>
-                    Create an account
+                    Sign up and try it
                   </Button>
                   <Button variant="outline" className="rounded-full px-5" onClick={() => onSignIn(to)}>
-                    Log in
+                    I have an account
                   </Button>
                 </div>
               </div>
