@@ -131,14 +131,21 @@ async function checkCategory(ctx: MutationCtx, id: Id<"categories">) {
   if (!(await ctx.db.get(id))) fail("INVALID", "Pick a category.")
 }
 
-async function checkUpload(ctx: MutationCtx, id: Id<"_storage">) {
+export async function checkUpload(
+  ctx: MutationCtx,
+  id: Id<"_storage">,
+  maxBytes = COVER_MAX_BYTES
+) {
   const file = await ctx.db.system.get(id)
   if (!file) fail("INVALID", "The cover upload didn't finish. Try again.")
   if (!file.contentType?.startsWith("image/"))
     fail("INVALID", "The cover must be an image.")
-  if (file.size > COVER_MAX_BYTES)
-    fail("INVALID", "Keep the cover image under 5 MB.")
+  if (file.size > maxBytes)
+    fail("INVALID", "That cover image is too big.")
 }
+
+/** The ring thumbnail is a couple hundred px; anything near this size isn't one. */
+export const THUMB_MAX_BYTES = 512 * 1024
 
 /** A member caller plus a not-deleted artifact (callers check who may change it). */
 async function requireArtifact(ctx: MutationCtx, id: Id<"artifacts">) {
@@ -168,6 +175,7 @@ export const create = mutation({
     categoryId: v.id("categories"),
     cover,
     coverStorageId: v.optional(v.id("_storage")),
+    thumbStorageId: v.optional(v.id("_storage")),
   },
   returns: v.id("artifacts"),
   handler: async (ctx, args) => {
@@ -178,6 +186,8 @@ export const create = mutation({
     await checkCategory(ctx, args.categoryId)
     checkCover(args.cover)
     if (args.coverStorageId) await checkUpload(ctx, args.coverStorageId)
+    if (args.thumbStorageId)
+      await checkUpload(ctx, args.thumbStorageId, THUMB_MAX_BYTES)
 
     const now = Date.now()
     const id = await ctx.db.insert("artifacts", {
@@ -187,6 +197,7 @@ export const create = mutation({
       pitch,
       categoryId: args.categoryId,
       coverStorageId: args.coverStorageId,
+      thumbStorageId: args.coverStorageId ? args.thumbStorageId : undefined,
       cover: args.cover,
       // "Open ↗" until the check says it can be framed: always works, never a blank frame.
       embeddable: false,
@@ -216,6 +227,8 @@ export const update = mutation({
     categoryId: v.id("categories"),
     cover,
     coverStorageId: v.optional(v.union(v.id("_storage"), v.null())),
+    /** Goes with `coverStorageId`: only read when the cover changes. */
+    thumbStorageId: v.optional(v.id("_storage")),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -241,8 +254,14 @@ export const update = mutation({
       args.coverStorageId !== (a.coverStorageId ?? null)
     ) {
       if (args.coverStorageId) await checkUpload(ctx, args.coverStorageId)
+      if (args.coverStorageId && args.thumbStorageId)
+        await checkUpload(ctx, args.thumbStorageId, THUMB_MAX_BYTES)
       if (a.coverStorageId) await ctx.storage.delete(a.coverStorageId)
+      if (a.thumbStorageId) await ctx.storage.delete(a.thumbStorageId)
       patch.coverStorageId = args.coverStorageId ?? undefined
+      patch.thumbStorageId = args.coverStorageId
+        ? args.thumbStorageId
+        : undefined
     }
     const urlChanged = url !== a.url
     if (urlChanged) patch.embeddable = false
@@ -265,12 +284,14 @@ export const remove = mutation({
     if (a.creatorId !== viewer._id && viewer.role !== "owner")
       fail("FORBIDDEN", "Only its creator can delete this artifact.")
     if (a.coverStorageId) await ctx.storage.delete(a.coverStorageId)
+    if (a.thumbStorageId) await ctx.storage.delete(a.thumbStorageId)
     const now = Date.now()
     await ctx.db.patch(a._id, {
       status: "deleted",
       deletedAt: now,
       updatedAt: now,
       coverStorageId: undefined,
+      thumbStorageId: undefined,
       reviewCount: 0,
       starSum: 0,
     })

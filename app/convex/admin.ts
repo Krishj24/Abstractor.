@@ -2,6 +2,7 @@ import { paginationOptsValidator, paginationResultValidator } from "convex/serve
 import { v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx } from "./_generated/server"
+import { checkUpload, THUMB_MAX_BYTES } from "./artifacts"
 import { fail, requireOwner } from "./lib/auth"
 import { artifactCard, toCard } from "./lib/cards"
 import { folderColor, profileStatus, reportReason, role } from "./lib/validators"
@@ -667,5 +668,70 @@ export const stats = query({
       })),
       capped,
     }
+  },
+})
+
+// ── covers ─────────────────────────────────────────────────────────────────
+
+/** Artifacts looked at per status when hunting for covers without a thumbnail. */
+const COVER_SCAN = 1000
+/** How many the Covers tab works on per round. */
+const COVER_BATCH = 20
+
+/**
+ * Owner: artifacts that still have an original-size cover and no thumbnail yet. The Covers tab
+ * shrinks these in the browser (Convex storage can't resize), one batch at a time.
+ */
+export const coversToShrink = query({
+  args: {},
+  returns: v.object({
+    total: v.number(),
+    batch: v.array(v.object({ _id: v.id("artifacts"), title: v.string(), coverUrl: v.string() })),
+  }),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const todo: Doc<"artifacts">[] = []
+    for (const status of ["live", "hidden"] as const) {
+      const rows = await ctx.db
+        .query("artifacts")
+        .withIndex("by_status_and_postedAt", (q) => q.eq("status", status))
+        .order("desc")
+        .take(COVER_SCAN)
+      for (const a of rows) if (a.coverStorageId && !a.thumbStorageId) todo.push(a)
+    }
+    const batch = []
+    for (const a of todo.slice(0, COVER_BATCH)) {
+      const coverUrl = await ctx.storage.getUrl(a.coverStorageId!)
+      if (coverUrl) batch.push({ _id: a._id, title: a.title, coverUrl })
+    }
+    return { total: todo.length, batch }
+  },
+})
+
+/**
+ * Owner: attach a thumbnail to an artifact, and swap its cover for a smaller one when given.
+ * The old cover file is deleted once it's replaced.
+ */
+export const attachThumb = mutation({
+  args: {
+    id: v.id("artifacts"),
+    thumbStorageId: v.id("_storage"),
+    coverStorageId: v.optional(v.id("_storage")),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await requireOwner(ctx)
+    const a = await requireArtifact(ctx, args.id)
+    if (!a.coverStorageId) fail("INVALID", "That artifact has no uploaded cover.")
+    await checkUpload(ctx, args.thumbStorageId, THUMB_MAX_BYTES)
+    const patch: Partial<Doc<"artifacts">> = { thumbStorageId: args.thumbStorageId }
+    if (args.coverStorageId && args.coverStorageId !== a.coverStorageId) {
+      await checkUpload(ctx, args.coverStorageId)
+      await ctx.storage.delete(a.coverStorageId)
+      patch.coverStorageId = args.coverStorageId
+    }
+    if (a.thumbStorageId) await ctx.storage.delete(a.thumbStorageId)
+    await ctx.db.patch(a._id, patch)
+    return null
   },
 })

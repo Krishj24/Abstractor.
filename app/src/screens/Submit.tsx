@@ -17,6 +17,7 @@ import { ArtifactCover } from "@/components/ArtifactCover"
 import { WallLabel } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
 import { type ArtifactCardData, aspectFor, randomCover } from "@/lib/artifact-view"
+import { prepareCover, uploadBlob } from "@/lib/cover-image"
 import { run, toastError } from "@/lib/errors"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
@@ -25,7 +26,9 @@ type Check = "idle" | "checking" | "embeds" | "blocked"
 
 const TITLE_MAX = 40
 const PITCH_MAX = 140
+/** What is stored (after shrinking), and the biggest original picked. */
 const COVER_MAX_BYTES = 5 * 1024 * 1024
+const PICK_MAX_BYTES = 25 * 1024 * 1024
 
 /** /submit (new) and /a/:id/edit (creator only). */
 export default function Submit() {
@@ -92,6 +95,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   const [cover, setCover] = React.useState(() => editing?.cover ?? randomCover())
   // undefined = keep the current upload; an id = new upload.
   const [coverStorageId, setCoverStorageId] = React.useState<Id<"_storage"> | undefined>()
+  const [thumbStorageId, setThumbStorageId] = React.useState<Id<"_storage"> | undefined>()
   const [coverUrl, setCoverUrl] = React.useState<string | null>(editing?.coverUrl ?? null)
   const [uploading, setUploading] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
@@ -117,25 +121,22 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   const onPickCover = async (file: File | undefined) => {
     if (!file) return
     if (!file.type.startsWith("image/")) return toast.error("The cover must be an image.")
-    if (file.size > COVER_MAX_BYTES) return toast.error("Keep the cover image under 5 MB.")
-    const localUrl = URL.createObjectURL(file)
+    if (file.size > PICK_MAX_BYTES) return toast.error("Pick an image under 25 MB.")
     setUploading(true)
     try {
-      const size = await new Promise<{ w: number; h: number }>((resolve, reject) => {
-        const img = new Image()
-        img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight })
-        img.onerror = () => reject(new Error("Couldn't read that image."))
-        img.src = localUrl
-      })
-      const uploadUrl = await generateUploadUrl()
-      const res = await fetch(uploadUrl, { method: "POST", headers: { "Content-Type": file.type }, body: file })
-      if (!res.ok) throw new Error(`Upload failed: ${res.status}`)
-      const { storageId } = (await res.json()) as { storageId: Id<"_storage"> }
-      setCoverStorageId(storageId)
-      setCoverUrl(localUrl)
-      setCover((c) => ({ ...c, aspect: aspectFor(size.w, size.h) }))
+      // Shrunk in the browser first: the original can be several MB, the gallery shows a few hundred px.
+      const files = await prepareCover(file)
+      if (files.cover.size > COVER_MAX_BYTES) throw new Error("Keep the cover image under 5 MB.")
+      const [coverUpload, thumbUpload] = await Promise.all([generateUploadUrl(), generateUploadUrl()])
+      const [coverId, thumbId] = await Promise.all([
+        uploadBlob(coverUpload, files.cover),
+        uploadBlob(thumbUpload, files.thumb),
+      ])
+      setCoverStorageId(coverId as Id<"_storage">)
+      setThumbStorageId(thumbId as Id<"_storage">)
+      setCoverUrl(URL.createObjectURL(files.cover))
+      setCover((c) => ({ ...c, aspect: aspectFor(files.width, files.height) }))
     } catch (err) {
-      URL.revokeObjectURL(localUrl)
       toastError(err)
     } finally {
       setUploading(false)
@@ -150,6 +151,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
     url,
     cover,
     coverUrl,
+    thumbUrl: null,
     embeddable: check === "embeds",
     status: "live",
     postedAt: editing?.postedAt ?? openedAt,
@@ -173,10 +175,10 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
     const fields = { url, title, pitch, categoryId: category, cover }
     const savedId = await run(async () => {
       if (editing) {
-        await update({ id: editing._id, ...fields, ...(coverStorageId ? { coverStorageId } : {}) })
+        await update({ id: editing._id, ...fields, ...(coverStorageId ? { coverStorageId, thumbStorageId } : {}) })
         return editing._id
       }
-      return await create({ ...fields, coverStorageId })
+      return await create({ ...fields, coverStorageId, thumbStorageId })
     })
     setSaving(false)
     if (!savedId) return

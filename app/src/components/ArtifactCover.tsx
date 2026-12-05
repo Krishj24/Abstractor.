@@ -52,11 +52,14 @@ export function ArtifactCover({
   aspect,
   className,
   showMonogram = true,
+  eager = false,
 }: {
   artifact: CoverSource
   aspect?: keyof typeof aspectClass | "fill"
   className?: string
   showMonogram?: boolean
+  /** Load the image straight away instead of when it scrolls near (for tiles that are on screen at once). */
+  eager?: boolean
 }) {
   const view = artifact
   const a = aspect ?? view.cover.aspect
@@ -67,7 +70,12 @@ export function ArtifactCover({
       aria-hidden
     >
       {view.coverUrl ? (
-        <img src={view.coverUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+        <img
+          src={view.coverUrl}
+          alt=""
+          loading={eager ? "eager" : "lazy"}
+          decoding="async"
+          className="absolute inset-0 size-full object-cover" />
       ) : (
         showMonogram && (
           <span className="absolute bottom-2 left-3 font-mono text-[0.65rem] tracking-widest text-paper/85 uppercase">

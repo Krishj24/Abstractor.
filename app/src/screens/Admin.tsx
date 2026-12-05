@@ -1,8 +1,8 @@
 import * as React from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react"
-import { ArrowDownIcon, ArrowUpIcon, EyeIcon, MoreHorizontalIcon, PlusIcon, ShieldAlertIcon } from "lucide-react"
+import { useConvex, useMutation, usePaginatedQuery, useQuery } from "convex/react"
+import { ArrowDownIcon, ArrowUpIcon, EyeIcon, ImageDownIcon, LoaderIcon, MoreHorizontalIcon, PlusIcon, ShieldAlertIcon } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
+import { prepareCover, uploadBlob } from "@/lib/cover-image"
 import { relativeDate } from "@/lib/gallery"
 import { run } from "@/lib/errors"
 import { AUTO_HIDE_REPORTS, reportReasonLabel } from "@/lib/reports"
@@ -543,6 +544,93 @@ function Overview() {
   )
 }
 
+function CoversPanel() {
+  const todo = useQuery(api.admin.coversToShrink)
+  const convex = useConvex()
+  const generateUploadUrl = useMutation(api.artifacts.generateUploadUrl)
+  const attachThumb = useMutation(api.admin.attachThumb)
+  const [busy, setBusy] = React.useState(false)
+  const [progress, setProgress] = React.useState({ done: 0, failed: 0 })
+
+  // Convex storage can't resize, so each cover is fetched, shrunk and re-uploaded right here in the
+  // browser, then swapped in (the original file is deleted). Batch by batch until none are left.
+  const shrinkAll = async () => {
+    setBusy(true)
+    setProgress({ done: 0, failed: 0 })
+    let done = 0
+    let failed = 0
+    let firstError = ""
+    const tried = new Set<string>()
+    try {
+      for (;;) {
+        const { batch } = await convex.query(api.admin.coversToShrink, {})
+        const fresh = batch.filter((b) => !tried.has(b._id))
+        if (fresh.length === 0) break
+        for (const item of fresh) {
+          tried.add(item._id)
+          try {
+            const res = await fetch(item.coverUrl)
+            if (!res.ok) throw new Error(`Couldn't download the cover (${res.status}).`)
+            const original = await res.blob()
+            const files = await prepareCover(original)
+            const [thumbUrl, coverUrl] = await Promise.all([generateUploadUrl(), generateUploadUrl()])
+            const thumbStorageId = (await uploadBlob(thumbUrl, files.thumb)) as Id<"_storage">
+            // Keep the existing file when shrinking wouldn't make it smaller.
+            const coverStorageId =
+              files.cover === original ? undefined : ((await uploadBlob(coverUrl, files.cover)) as Id<"_storage">)
+            await attachThumb({ id: item._id, thumbStorageId, coverStorageId })
+            done++
+          } catch (err) {
+            failed++
+            firstError ||= err instanceof Error ? err.message : "Something went wrong."
+          }
+          setProgress({ done, failed })
+        }
+      }
+    } catch (err) {
+      firstError ||= err instanceof Error ? err.message : "Something went wrong."
+    } finally {
+      setBusy(false)
+    }
+    if (failed || firstError) toast.error(`${failed} cover${failed === 1 ? "" : "s"} failed`, { description: firstError })
+    else toast(`Shrank ${done} cover${done === 1 ? "" : "s"}`)
+  }
+
+  if (todo === undefined) return <Loading />
+  if (todo.total === 0 && !busy)
+    return (
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyTitle>Every cover is small.</EmptyTitle>
+          <EmptyDescription>New covers are shrunk when they're uploaded.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Shrink full-size covers</CardTitle>
+        <CardDescription>
+          Covers uploaded before shrinking existed are the original files, up to 5 MB each, which is what makes the
+          front page slow on a phone. This makes a small copy of each (and slims the cover itself). Keep this tab open
+          until it finishes.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-wrap items-center gap-4">
+        <Button className="rounded-full" disabled={busy} onClick={() => void shrinkAll()}>
+          {busy ? <LoaderIcon className="animate-spin" /> : <ImageDownIcon />}
+          {busy ? "Shrinking…" : `Shrink ${todo.total} cover${todo.total === 1 ? "" : "s"}`}
+        </Button>
+        {(busy || progress.done > 0 || progress.failed > 0) && (
+          <p className="font-mono text-xs text-muted-foreground">
+            {progress.done} done{progress.failed > 0 && ` · ${progress.failed} failed`}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function AdminScreen() {
   const openCount = useQuery(api.admin.openReportCount) ?? 0
   return (
@@ -560,6 +648,7 @@ function AdminScreen() {
           <TabsTrigger value="hidden" className="rounded-full px-4">Hidden</TabsTrigger>
           <TabsTrigger value="categories" className="rounded-full px-4">Categories</TabsTrigger>
           <TabsTrigger value="people" className="rounded-full px-4">People</TabsTrigger>
+          <TabsTrigger value="covers" className="rounded-full px-4">Covers</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
           <Overview />
@@ -575,6 +664,9 @@ function AdminScreen() {
         </TabsContent>
         <TabsContent value="people" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
           <PeopleTable />
+        </TabsContent>
+        <TabsContent value="covers" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
+          <CoversPanel />
         </TabsContent>
       </Tabs>
     </div>

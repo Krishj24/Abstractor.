@@ -12,6 +12,8 @@ export const artifactCard = v.object({
   url: v.string(),
   cover,
   coverUrl: v.union(v.string(), v.null()),
+  /** Small copy of the cover for tiny tiles; null when there isn't one (use coverUrl). */
+  thumbUrl: v.union(v.string(), v.null()),
   embeddable: v.boolean(),
   status: v.union(v.literal("live"), v.literal("hidden")),
   postedAt: v.number(),
@@ -35,10 +37,11 @@ export const artifactCard = v.object({
 /** The public card shape, or null if its creator/category is gone or it's deleted. */
 export async function toCard(ctx: QueryCtx, a: Doc<"artifacts">) {
   if (a.status === "deleted") return null
-  const [category, creator, coverUrl] = await Promise.all([
+  const [category, creator, coverUrl, thumbUrl] = await Promise.all([
     ctx.db.get(a.categoryId),
     ctx.db.get(a.creatorId),
     a.coverStorageId ? ctx.storage.getUrl(a.coverStorageId) : null,
+    a.thumbStorageId ? ctx.storage.getUrl(a.thumbStorageId) : null,
   ])
   if (!category || !creator) return null
   return {
@@ -48,6 +51,7 @@ export async function toCard(ctx: QueryCtx, a: Doc<"artifacts">) {
     url: a.url,
     cover: a.cover,
     coverUrl,
+    thumbUrl,
     embeddable: a.embeddable,
     status: a.status,
     postedAt: a.postedAt,

@@ -60,6 +60,8 @@ export default defineSchema({
     categoryId: v.id("categories"),
     /** Uploaded cover image, if any. Read via ctx.storage.getUrl. */
     coverStorageId: v.optional(v.id("_storage")),
+    /** Tiny copy of the cover (a couple hundred px) for the landing ring; falls back to the cover. */
+    thumbStorageId: v.optional(v.id("_storage")),
     /** Generated cover art (also gives the uploaded image its aspect). */
     cover,
     embeddable: v.boolean(),

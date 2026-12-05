@@ -163,9 +163,10 @@ export default function Landing() {
           key: a._id,
           title: a.title,
           cover: a.cover,
-          coverUrl: a.coverUrl,
+          // The ring's tiles are ~100px: the small copy loads in a fraction of the time.
+          coverUrl: a.thumbUrl ?? a.coverUrl,
         }))
-      : (peeks ?? []).map((p) => ({ key: p._id, title: p.title, cover: p.cover, coverUrl: p.coverUrl, peek: p }))
+      : (peeks ?? []).map((p) => ({ key: p._id, title: p.title, cover: p.cover, coverUrl: p.thumbUrl ?? p.coverUrl, peek: p }))
     const unique = pool.filter((t) => (seen.has(t.key) ? false : (seen.add(t.key), true)))
     if (unique.length === 0) return []
     const order = shuffle(unique, 3)
@@ -273,6 +274,7 @@ export default function Landing() {
                   artifact={a}
                   aspect="square"
                   showMonogram={false}
+                  eager
                   className="size-full rounded-[28%] shadow-xl ring-4 ring-board transition-shadow duration-500 group-focus-visible/tile:ring-foreground"
                 />
               </div>

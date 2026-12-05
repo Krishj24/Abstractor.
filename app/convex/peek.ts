@@ -22,6 +22,8 @@ const peekCard = v.object({
   pitch: v.string(),
   cover,
   coverUrl: v.union(v.string(), v.null()),
+  /** Small copy of the cover for the ring tiles. */
+  thumbUrl: v.union(v.string(), v.null()),
   reviewCount: v.number(),
   starSum: v.number(),
   category: v.object({ name: v.string(), color: folderColor }),
@@ -104,6 +106,7 @@ export const sneak = query({
         pitch: a.pitch,
         cover: a.cover,
         coverUrl: a.coverStorageId ? await ctx.storage.getUrl(a.coverStorageId) : null,
+        thumbUrl: a.thumbStorageId ? await ctx.storage.getUrl(a.thumbStorageId) : null,
         reviewCount: a.reviewCount,
         starSum: a.starSum,
         category: { name: category.name, color: category.color },
