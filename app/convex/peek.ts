@@ -6,7 +6,8 @@ import { cover, folderColor } from "./lib/validators"
 // The sneak peek: the one gallery read that is open to signed-out visitors, so the front door
 // can show a taste of what's inside. It is a deliberately thin shape (title, pitch, cover,
 // room, maker's name, rating) and never carries the artifact's link, its reviews or anything
-// else a member gets. Everything else in the gallery stays members-only.
+// else a member gets. The link is only handed out one artifact at a time, on an explicit click
+// (`tryOut`), so a signed-out visitor can try a thing for free. Everything else stays members-only.
 
 /** Tiles on the landing ring. */
 const PEEK_MAX = 18
@@ -36,6 +37,24 @@ type Pick = {
   creator: Doc<"profiles">
   weeklyRank: number | null
 }
+
+/**
+ * Public: the free taste. Hands a signed-out visitor the link to ONE live artifact they clicked
+ * on in the sneak peek, so they can try it before deciding to sign up. Nothing else about the
+ * artifact (reviews, stats, creator page) opens up, and hidden, deleted or banned-creator
+ * artifacts return null. Visits from signed-out people are not counted (see lib/visitor.ts).
+ */
+export const tryOut = query({
+  args: { id: v.id("artifacts") },
+  returns: v.union(v.object({ url: v.string(), embeddable: v.boolean() }), v.null()),
+  handler: async (ctx, { id }) => {
+    const a = await ctx.db.get(id)
+    if (!a || a.status !== "live") return null
+    const creator = await ctx.db.get(a.creatorId)
+    if (!creator || creator.status !== "active") return null
+    return { url: a.url, embeddable: a.embeddable }
+  },
+})
 
 /**
  * Public: teasers for the landing page. The top of this week's overall chart comes first; if the
