@@ -17,6 +17,7 @@ import type * as crons from "../crons.js";
 import type * as feed from "../feed.js";
 import type * as folders from "../folders.js";
 import type * as follows from "../follows.js";
+import type * as chat from "../chat.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_cards from "../lib/cards.js";
 import type * as lib_folders from "../lib/folders.js";
@@ -51,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   feed: typeof feed;
   folders: typeof folders;
   follows: typeof follows;
+  chat: typeof chat;
   "lib/auth": typeof lib_auth;
   "lib/cards": typeof lib_cards;
   "lib/folders": typeof lib_folders;

@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { MoodSync } from "@/components/MoodSync"
 import { SessionProvider } from "@/components/session"
+import { ChatKeysProvider } from "@/components/chat-keys"
 import { useTheme } from "@/components/theme-provider"
 import { PageFade, ShellLayout, ZoomThrough } from "@/components/transitions"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
@@ -73,9 +74,11 @@ export function App() {
       <MotionConfig reducedMotion="user">
         <TooltipProvider>
           <SessionProvider>
-            <MoodSync />
-            <AnimatedRoutes />
-            <ThemedToaster />
+            <ChatKeysProvider>
+              <MoodSync />
+              <AnimatedRoutes />
+              <ThemedToaster />
+            </ChatKeysProvider>
           </SessionProvider>
         </TooltipProvider>
       </MotionConfig>

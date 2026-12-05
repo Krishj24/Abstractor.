@@ -210,13 +210,33 @@ export default defineSchema({
     .index("by_followerId_and_followeeId", ["followerId", "followeeId"])
     .index("by_followeeId", ["followeeId"]),
 
+  /**
+   * Each person's chat key pair. The public key is shared; the private key only ever leaves
+   * the browser wrapped (encrypted) with a passphrase the server never sees.
+   */
+  chatKeys: defineTable({
+    profileId: v.id("profiles"),
+    /** ECDH P-256 public key, raw, base64. */
+    publicKey: v.string(),
+    /** Private key (PKCS8) encrypted with AES-GCM under a PBKDF2 key from the passphrase. */
+    wrappedKey: v.string(),
+    salt: v.string(),
+    iv: v.string(),
+    iterations: v.number(),
+    updatedAt: v.number(),
+  }).index("by_profileId", ["profileId"]),
+
   /** One chat thread per pair of connected people. userA is the lower id string. */
   conversations: defineTable({
     userA: v.id("profiles"),
     userB: v.id("profiles"),
     lastMessageAt: v.number(),
     lastSenderId: v.id("profiles"),
-    lastPreview: v.string(),
+    /** The latest message, still encrypted, so each side can decrypt its own inbox preview. */
+    lastCiphertext: v.string(),
+    lastIv: v.string(),
+    lastSenderPub: v.string(),
+    lastRecipientPub: v.string(),
     /** Last time each side opened the thread (for unread counts). */
     readAtA: v.number(),
     readAtB: v.number(),
@@ -225,11 +245,16 @@ export default defineSchema({
     .index("by_userA_and_lastMessageAt", ["userA", "lastMessageAt"])
     .index("by_userB_and_lastMessageAt", ["userB", "lastMessageAt"]),
 
-  /** A chat message: a note, an artifact being shared, or both. */
+  /**
+   * An end-to-end encrypted message. The note and any shared artifact are inside
+   * `ciphertext`; the server only sees who talked to whom, and when.
+   */
   messages: defineTable({
     conversationId: v.id("conversations"),
     senderId: v.id("profiles"),
-    note: v.string(),
-    artifactId: v.optional(v.id("artifacts")),
+    ciphertext: v.string(),
+    iv: v.string(),
+    senderPub: v.string(),
+    recipientPub: v.string(),
   }).index("by_conversationId", ["conversationId"]),
 })

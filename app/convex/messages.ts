@@ -3,11 +3,12 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { areConnected, toPerson } from "./follows"
 import { fail, getActiveMember, requireMember } from "./lib/auth"
-import { artifactCard, toCard } from "./lib/cards"
 
-// Chat between connected people. A message is a note, an artifact, or both.
+// Chat between connected people, end-to-end encrypted. The server stores ciphertext only:
+// the note and any shared artifact are sealed in the browser (see src/lib/chat-crypto.ts).
+// The server can see who messaged whom and when, but not what was said or shared.
 
-const NOTE_MAX = 500
+const CIPHER_MAX = 4000
 const THREAD_MAX = 200
 const INBOX_MAX = 50
 
@@ -43,15 +44,28 @@ async function profileByHandle(ctx: QueryCtx | MutationCtx, handle: string) {
     .unique()
 }
 
+async function chatKeyOf(ctx: QueryCtx | MutationCtx, id: Id<"profiles">) {
+  const k = await ctx.db
+    .query("chatKeys")
+    .withIndex("by_profileId", (q) => q.eq("profileId", id))
+    .unique()
+  return k?.publicKey ?? null
+}
+
 const readAtOf = (c: Doc<"conversations">, me: Id<"profiles">) =>
   c.userA === me ? c.readAtA : c.readAtB
 
-/** Member: send a note and/or an artifact to someone I'm connected to. */
+/**
+ * Member: send an already-encrypted message to someone I'm connected to. The keys named in
+ * the message must be both people's current keys, so nothing gets sealed to a stale key.
+ */
 export const send = mutation({
   args: {
     toHandle: v.string(),
-    note: v.string(),
-    artifactId: v.optional(v.id("artifacts")),
+    ciphertext: v.string(),
+    iv: v.string(),
+    senderPub: v.string(),
+    recipientPub: v.string(),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -61,29 +75,33 @@ export const send = mutation({
     if (them._id === me._id) fail("INVALID", "You can't message yourself.")
     if (!(await areConnected(ctx, me._id, them._id)))
       fail("FORBIDDEN", "You can message people once you both follow each other.")
+    if (!args.ciphertext || args.ciphertext.length > CIPHER_MAX || args.iv.length > 64)
+      fail("INVALID", "That message is too long.")
 
-    const note = args.note.trim()
-    if (note.length > NOTE_MAX)
-      fail("INVALID", `Keep the note to ${NOTE_MAX} characters or fewer.`)
-    if (!note && !args.artifactId) fail("INVALID", "Write a note or attach an artifact.")
-
-    let artifactTitle: string | null = null
-    if (args.artifactId) {
-      const a = await ctx.db.get(args.artifactId)
-      if (!a || a.status !== "live") fail("INVALID", "Only live artifacts can be sent.")
-      artifactTitle = a.title
-    }
+    const [myKey, theirKey] = await Promise.all([
+      chatKeyOf(ctx, me._id),
+      chatKeyOf(ctx, them._id),
+    ])
+    if (!myKey) fail("INVALID", "Set up chat first.")
+    if (!theirKey) fail("INVALID", `${them.name} hasn't set up chat yet.`)
+    if (args.senderPub !== myKey || args.recipientPub !== theirKey)
+      fail("INVALID", "Chat keys changed. Reload and try again.")
 
     const now = Date.now()
-    const preview = note || `Shared “${artifactTitle}”`
+    const last = {
+      lastMessageAt: now,
+      lastSenderId: me._id,
+      lastCiphertext: args.ciphertext,
+      lastIv: args.iv,
+      lastSenderPub: args.senderPub,
+      lastRecipientPub: args.recipientPub,
+    }
     const conv = await findConversation(ctx, me._id, them._id)
     let conversationId: Id<"conversations">
     if (conv) {
       conversationId = conv._id
       await ctx.db.patch(conv._id, {
-        lastMessageAt: now,
-        lastSenderId: me._id,
-        lastPreview: preview.slice(0, 120),
+        ...last,
         ...(conv.userA === me._id ? { readAtA: now } : { readAtB: now }),
       })
     } else {
@@ -91,9 +109,7 @@ export const send = mutation({
       conversationId = await ctx.db.insert("conversations", {
         userA,
         userB,
-        lastMessageAt: now,
-        lastSenderId: me._id,
-        lastPreview: preview.slice(0, 120),
+        ...last,
         readAtA: userA === me._id ? now : 0,
         readAtB: userB === me._id ? now : 0,
       })
@@ -101,43 +117,50 @@ export const send = mutation({
     await ctx.db.insert("messages", {
       conversationId,
       senderId: me._id,
-      note,
-      artifactId: args.artifactId,
+      ciphertext: args.ciphertext,
+      iv: args.iv,
+      senderPub: args.senderPub,
+      recipientPub: args.recipientPub,
     })
     return null
   },
 })
 
-/** Members: my threads, newest first, with who they're with and whether they're unread. */
+async function myConversations(ctx: QueryCtx, me: Id<"profiles">) {
+  const [asA, asB] = await Promise.all([
+    ctx.db
+      .query("conversations")
+      .withIndex("by_userA_and_lastMessageAt", (q) => q.eq("userA", me))
+      .order("desc")
+      .take(INBOX_MAX),
+    ctx.db
+      .query("conversations")
+      .withIndex("by_userB_and_lastMessageAt", (q) => q.eq("userB", me))
+      .order("desc")
+      .take(INBOX_MAX),
+  ])
+  return [...asA, ...asB].sort((x, y) => y.lastMessageAt - x.lastMessageAt).slice(0, INBOX_MAX)
+}
+
+/** Members: my threads, newest first. The latest message is still encrypted. */
 export const inbox = query({
   args: {},
   returns: v.array(
     v.object({
       person: personShape,
-      lastPreview: v.string(),
       lastMessageAt: v.number(),
       lastFromMe: v.boolean(),
       unread: v.boolean(),
+      ciphertext: v.string(),
+      iv: v.string(),
+      senderPub: v.string(),
+      recipientPub: v.string(),
     })
   ),
   handler: async (ctx) => {
     const me = await getActiveMember(ctx)
     if (!me) return []
-    const [asA, asB] = await Promise.all([
-      ctx.db
-        .query("conversations")
-        .withIndex("by_userA_and_lastMessageAt", (q) => q.eq("userA", me._id))
-        .order("desc")
-        .take(INBOX_MAX),
-      ctx.db
-        .query("conversations")
-        .withIndex("by_userB_and_lastMessageAt", (q) => q.eq("userB", me._id))
-        .order("desc")
-        .take(INBOX_MAX),
-    ])
-    const rows = [...asA, ...asB]
-      .sort((x, y) => y.lastMessageAt - x.lastMessageAt)
-      .slice(0, INBOX_MAX)
+    const rows = await myConversations(ctx, me._id)
     const out = await Promise.all(
       rows.map(async (c) => {
         const other = await ctx.db.get(c.userA === me._id ? c.userB : c.userA)
@@ -145,10 +168,13 @@ export const inbox = query({
         const fromMe = c.lastSenderId === me._id
         return {
           person: toPerson(other),
-          lastPreview: c.lastPreview,
           lastMessageAt: c.lastMessageAt,
           lastFromMe: fromMe,
           unread: !fromMe && c.lastMessageAt > readAtOf(c, me._id),
+          ciphertext: c.lastCiphertext,
+          iv: c.lastIv,
+          senderPub: c.lastSenderPub,
+          recipientPub: c.lastRecipientPub,
         }
       })
     )
@@ -163,40 +189,30 @@ export const unreadCount = query({
   handler: async (ctx) => {
     const me = await getActiveMember(ctx)
     if (!me) return 0
-    const [asA, asB] = await Promise.all([
-      ctx.db
-        .query("conversations")
-        .withIndex("by_userA_and_lastMessageAt", (q) => q.eq("userA", me._id))
-        .order("desc")
-        .take(INBOX_MAX),
-      ctx.db
-        .query("conversations")
-        .withIndex("by_userB_and_lastMessageAt", (q) => q.eq("userB", me._id))
-        .order("desc")
-        .take(INBOX_MAX),
-    ])
-    return [...asA, ...asB].filter(
-      (c) => c.lastSenderId !== me._id && c.lastMessageAt > readAtOf(c, me._id)
-    ).length
+    const rows = await myConversations(ctx, me._id)
+    return rows.filter((c) => c.lastSenderId !== me._id && c.lastMessageAt > readAtOf(c, me._id))
+      .length
   },
 })
 
-/** Members: the messages with one person (oldest first), artifacts expanded to cards. */
+/** Members: the encrypted messages with one person (oldest first). */
 export const thread = query({
   args: { handle: v.string() },
   returns: v.union(
     v.object({
       person: personShape,
       connected: v.boolean(),
+      /** Their current chat public key; null until they've set up chat. */
+      theirKey: v.union(v.string(), v.null()),
       messages: v.array(
         v.object({
           _id: v.id("messages"),
           sentAt: v.number(),
           fromMe: v.boolean(),
-          note: v.string(),
-          artifact: v.union(artifactCard, v.null()),
-          /** The artifact was sent but has since been removed or hidden. */
-          artifactGone: v.boolean(),
+          ciphertext: v.string(),
+          iv: v.string(),
+          senderPub: v.string(),
+          recipientPub: v.string(),
         })
       ),
     }),
@@ -207,9 +223,10 @@ export const thread = query({
     if (!me) return null
     const them = await profileByHandle(ctx, handle)
     if (!them || them._id === me._id) return null
-    const [conv, connected] = await Promise.all([
+    const [conv, connected, theirKey] = await Promise.all([
       findConversation(ctx, me._id, them._id),
       areConnected(ctx, me._id, them._id),
+      chatKeyOf(ctx, them._id),
     ])
     const rows = conv
       ? await ctx.db
@@ -218,21 +235,20 @@ export const thread = query({
           .order("desc")
           .take(THREAD_MAX)
       : []
-    const messages = await Promise.all(
-      rows.reverse().map(async (m) => {
-        const a = m.artifactId ? await ctx.db.get(m.artifactId) : null
-        const card = a && a.status === "live" ? await toCard(ctx, a) : null
-        return {
-          _id: m._id,
-          sentAt: m._creationTime,
-          fromMe: m.senderId === me._id,
-          note: m.note,
-          artifact: card,
-          artifactGone: !!m.artifactId && !card,
-        }
-      })
-    )
-    return { person: toPerson(them), connected, messages }
+    return {
+      person: toPerson(them),
+      connected,
+      theirKey,
+      messages: rows.reverse().map((m) => ({
+        _id: m._id,
+        sentAt: m._creationTime,
+        fromMe: m.senderId === me._id,
+        ciphertext: m.ciphertext,
+        iv: m.iv,
+        senderPub: m.senderPub,
+        recipientPub: m.recipientPub,
+      })),
+    }
   },
 })
 

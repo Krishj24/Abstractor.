@@ -31,12 +31,14 @@ export async function areConnected(
   return !!ab && !!ba
 }
 
-const personShape = v.object({
+const connectionShape = v.object({
   _id: v.id("profiles"),
   handle: v.string(),
   name: v.string(),
   hue: v.number(),
   avatarUrl: v.union(v.string(), v.null()),
+  /** Their chat public key; null until they've set up chat. */
+  chatKey: v.union(v.string(), v.null()),
 })
 
 export function toPerson(p: Doc<"profiles">) {
@@ -128,7 +130,7 @@ export const status = query({
 /** Members: people I'm connected to (mutual follows), for the "send to" picker. */
 export const connections = query({
   args: {},
-  returns: v.array(personShape),
+  returns: v.array(connectionShape),
   handler: async (ctx) => {
     const me = await getActiveMember(ctx)
     if (!me) return []
@@ -142,7 +144,12 @@ export const connections = query({
           ctx.db.get(f.followeeId),
           isFollowing(ctx, f.followeeId, me._id),
         ])
-        return back && them && them.status === "active" ? toPerson(them) : null
+        if (!back || !them || them.status !== "active") return null
+        const key = await ctx.db
+          .query("chatKeys")
+          .withIndex("by_profileId", (q) => q.eq("profileId", them._id))
+          .unique()
+        return { ...toPerson(them), chatKey: key?.publicKey ?? null }
       })
     )
     return out.filter((p) => p !== null).sort((a, b) => a.name.localeCompare(b.name))
