@@ -2,13 +2,12 @@
 
 const DAY = 86_400_000
 
-/** "3 days ago" for a ms timestamp (relative to now). */
+/** "3 days ago" for a ms timestamp (relative to now). Today's dates are shown as a date, never "today". */
 export function relativeDate(ms: number) {
   const d = Math.floor((Date.now() - ms) / DAY)
-  if (d <= 0) return "today"
   if (d === 1) return "yesterday"
-  if (d < 7) return `${d} days ago`
-  if (d < 30) return `${Math.round(d / 7)} wk ago`
+  if (d > 1 && d < 7) return `${d} days ago`
+  if (d >= 7 && d < 30) return `${Math.round(d / 7)} wk ago`
   return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 }
 
