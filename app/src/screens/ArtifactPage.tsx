@@ -1,11 +1,14 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
 import { Link, useNavigate, useParams } from "react-router-dom"
+import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import {
   EyeOffIcon,
   ExternalLinkIcon,
   FlagIcon,
   MaximizeIcon,
+  MinimizeIcon,
   PencilIcon,
   PlayIcon,
   Trash2Icon,
@@ -50,89 +53,149 @@ import { useSession } from "@/components/session"
 import { Skeleton } from "@/components/ui/skeleton"
 import { relativeDate } from "@/lib/gallery"
 import { type ArtifactCardData, averageStars, MIN_REVIEWS_FOR_RATING } from "@/lib/artifact-view"
-import { run, toastError } from "@/lib/errors"
+import { run } from "@/lib/errors"
 import { useVisit } from "@/lib/visits"
 import { type ReportReason, reportReasons } from "@/lib/reports"
 import { useMutation, useQuery } from "convex/react"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
 
+// Phones get a tall frame (a portrait app is cut off in a 16:10 box); wider screens keep 16:10.
+const FRAME_SIZE = "h-[72svh] min-h-[420px] w-full md:h-auto md:min-h-0 md:aspect-[16/10]"
+const SANDBOX =
+  "allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-pointer-lock"
+
+type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }
+
 function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
   const [live, setLive] = React.useState(false)
-  const frameRef = React.useRef<HTMLIFrameElement>(null)
+  // Native full screen (desktop, Android, iPad) is on the card itself, so the app keeps running.
+  const [native, setNative] = React.useState(false)
+  // iPhones can't full-screen a page element, so there we cover the screen instead.
+  const [cover, setCover] = React.useState(false)
+  const cardRef = React.useRef<HTMLDivElement>(null)
+
+  React.useEffect(() => {
+    const onChange = () => setNative(document.fullscreenElement === cardRef.current)
+    document.addEventListener("fullscreenchange", onChange)
+    return () => document.removeEventListener("fullscreenchange", onChange)
+  }, [])
+
+  React.useEffect(() => {
+    if (!cover) return
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setCover(false)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    window.addEventListener("keydown", onKey)
+    return () => {
+      document.body.style.overflow = prev
+      window.removeEventListener("keydown", onKey)
+    }
+  }, [cover])
+
+  const toggleFull = async () => {
+    setLive(true)
+    if (cover) return setCover(false)
+    if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
+    const el = cardRef.current as FsElement | null
+    const request = el?.requestFullscreen?.bind(el) ?? el?.webkitRequestFullscreen?.bind(el)
+    if (!request) return setCover(true)
+    try {
+      await request()
+    } catch {
+      setCover(true)
+    }
+  }
+
+  const iframe = (cls: string) => (
+    // Someone else's page, running inside ours. Sandboxed so it can't send the whole tab
+    // elsewhere (no allow-top-navigation), start downloads, or reach any other powers. It
+    // keeps what a real app needs: scripts, its own storage, forms, popups, dialogs, and
+    // pointer lock. allow-same-origin only gives the page ITS OWN origin's storage; it
+    // is cross-origin to Abstractor, and X-Frame-Options stops Abstractor framing itself.
+    <iframe
+      src={a.url}
+      title={a.title}
+      allow="fullscreen"
+      allowFullScreen
+      sandbox={SANDBOX}
+      referrerPolicy="strict-origin-when-cross-origin"
+      className={cn("bg-background", cls)}
+    />
+  )
+
+  const bar = (full: boolean) => (
+    <div className="flex items-center gap-2 border-b px-4 py-2.5">
+      <span className="size-2.5 rounded-full bg-muted" />
+      <span className="size-2.5 rounded-full bg-muted" />
+      <span className="size-2.5 rounded-full bg-muted" />
+      <span className="ml-3 truncate font-mono text-xs text-muted-foreground">{a.url}</span>
+      <div className="ml-auto flex items-center gap-1">
+        <Button variant="ghost" size="icon-sm" asChild>
+          <a href={a.url} target="_blank" rel="noreferrer" aria-label="Open in a new tab">
+            <ExternalLinkIcon />
+          </a>
+        </Button>
+        {a.embeddable && (
+          <Button variant="ghost" size="icon-sm" aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => void toggleFull()}>
+            {full ? <MinimizeIcon /> : <MaximizeIcon />}
+          </Button>
+        )}
+      </div>
+    </div>
+  )
 
   return (
-    <div className="overflow-hidden rounded-3xl border bg-card shadow-2xl">
-      <div className="flex items-center gap-2 border-b px-4 py-2.5">
-        <span className="size-2.5 rounded-full bg-muted" />
-        <span className="size-2.5 rounded-full bg-muted" />
-        <span className="size-2.5 rounded-full bg-muted" />
-        <span className="ml-3 truncate font-mono text-xs text-muted-foreground">{a.url}</span>
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="ghost" size="icon-sm" asChild>
-            <a href={a.url} target="_blank" rel="noreferrer" aria-label="Open in a new tab">
-              <ExternalLinkIcon />
-            </a>
-          </Button>
-          {a.embeddable && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Full screen"
-              onClick={() => {
-                if (!live) setLive(true)
-                else frameRef.current?.requestFullscreen().catch(toastError)
-              }}
-            >
-              <MaximizeIcon />
-            </Button>
-          )}
-        </div>
-      </div>
+    <>
+      <div
+        ref={cardRef}
+        className={cn(
+          "overflow-hidden border bg-card",
+          native ? "flex h-full w-full flex-col rounded-none border-0" : "rounded-3xl shadow-2xl"
+        )}
+      >
+        {bar(native)}
 
-      {a.embeddable ? (
-        live ? (
-          // Someone else's page, running inside ours. Sandboxed so it can't send the whole tab
-          // elsewhere (no allow-top-navigation), start downloads, or reach any other powers. It
-          // keeps what a real app needs: scripts, its own storage, forms, popups, dialogs, and
-          // pointer lock. allow-same-origin only gives the page ITS OWN origin's storage; it
-          // is cross-origin to Abstractor, and X-Frame-Options stops Abstractor framing itself.
-          <iframe
-            ref={frameRef}
-            src={a.url}
-            title={a.title}
-            allowFullScreen
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-pointer-lock"
-            referrerPolicy="strict-origin-when-cross-origin"
-            className="aspect-[16/10] w-full bg-background"
-          />
+        {a.embeddable ? (
+          live && !cover ? (
+            iframe(native ? "min-h-0 w-full flex-1" : FRAME_SIZE)
+          ) : (
+            <div className={cn("relative", native && "min-h-0 flex-1")}>
+              <ArtifactCover artifact={a} aspect="fill" className={cn("w-full", native ? "h-full" : FRAME_SIZE)} />
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/30">
+                <Button size="lg" className="rounded-full px-6" onClick={() => setLive(true)}>
+                  <PlayIcon /> Use it here
+                </Button>
+                <p className="font-mono text-xs text-foreground/80">Runs live in this frame</p>
+              </div>
+            </div>
+          )
         ) : (
           <div className="relative">
-            <ArtifactCover artifact={a} aspect="fill" className="aspect-[16/10] w-full" />
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/30">
-              <Button size="lg" className="rounded-full px-6" onClick={() => setLive(true)}>
-                <PlayIcon /> Use it here
+            <ArtifactCover artifact={a} aspect="fill" className={cn("w-full opacity-60", FRAME_SIZE)} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/50 px-6 text-center">
+              <p className="max-w-sm text-sm text-muted-foreground">
+                This site doesn't allow itself to be shown inside other pages, so it opens in its own tab.
+              </p>
+              <Button size="lg" className="rounded-full px-6" asChild>
+                <a href={a.url} target="_blank" rel="noreferrer">
+                  Open {a.title} <ExternalLinkIcon />
+                </a>
               </Button>
-              <p className="font-mono text-xs text-foreground/80">Runs live in this frame</p>
             </div>
           </div>
-        )
-      ) : (
-        <div className="relative">
-          <ArtifactCover artifact={a} aspect="fill" className="aspect-[16/10] w-full opacity-60" />
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/50 px-6 text-center">
-            <p className="max-w-sm text-sm text-muted-foreground">
-              This site doesn't allow itself to be shown inside other pages, so it opens in its own tab.
-            </p>
-            <Button size="lg" className="rounded-full px-6" asChild>
-              <a href={a.url} target="_blank" rel="noreferrer">
-                Open {a.title} <ExternalLinkIcon />
-              </a>
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+
+      {cover &&
+        createPortal(
+          <div className="fixed inset-0 z-[100] flex h-dvh flex-col bg-card">
+            {bar(true)}
+            {iframe("min-h-0 w-full flex-1")}
+          </div>,
+          document.body
+        )}
+    </>
   )
 }
 

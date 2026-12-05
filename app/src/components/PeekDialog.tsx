@@ -58,7 +58,7 @@ export function PeekDialog({
                 sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-pointer-lock"
                 referrerPolicy="strict-origin-when-cross-origin"
                 // Capped by height so the sign-up prompt below stays in view on a short screen.
-                className="aspect-[16/10] max-h-[52svh] w-full bg-background"
+                className="h-[58svh] w-full bg-background md:aspect-[16/10] md:h-auto md:max-h-[52svh]"
               />
             ) : (
               <div className="relative">
