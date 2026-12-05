@@ -31,6 +31,17 @@ export async function getViewer(ctx: Ctx): Promise<Doc<"profiles"> | null> {
     .unique()
 }
 
+/**
+ * The caller if they're a signed-in, active (not banned) member, else null.
+ * The gallery is members-only: every read that returns gallery content starts with this and
+ * returns nothing (empty / null) for anyone else, so the data isn't reachable by calling
+ * Convex directly, whatever the UI does.
+ */
+export async function getActiveMember(ctx: Ctx): Promise<Doc<"profiles"> | null> {
+  const viewer = await getViewer(ctx)
+  return viewer && viewer.status === "active" ? viewer : null
+}
+
 /** Signed in, provisioned and not banned. Use at the top of every write. */
 export async function requireMember(ctx: Ctx): Promise<Doc<"profiles">> {
   const identity = await ctx.auth.getUserIdentity()

@@ -9,6 +9,18 @@ import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { RETURN_TO_KEY } from "@/components/session"
 import { installGlobalErrorToasts } from "@/lib/errors"
+// Imported for its side effect: it must hear `beforeinstallprompt` before anything renders.
+import "@/lib/install"
+
+// Installable app: the service worker (public/sw.js) only caches the app's own build files.
+// Production only, so dev's hot reload never fights a cache.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {
+      /* not installable offline-first; the site still works */
+    })
+  })
+}
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string)
 installGlobalErrorToasts()

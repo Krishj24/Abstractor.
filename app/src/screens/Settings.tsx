@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { useAction, useMutation } from "convex/react"
+import { DownloadIcon } from "lucide-react"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -24,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { type Viewer, useSession } from "@/components/session"
 import { run } from "@/lib/errors"
+import { useInstall } from "@/lib/install"
 
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 const LINKS = [
@@ -311,6 +313,31 @@ function PasswordDialog() {
   )
 }
 
+/** Offer to install Abstractor as an app. Hidden when already installed or not installable here. */
+function InstallCard() {
+  const { canPrompt, install, standalone, ios } = useInstall()
+  if (standalone || (!canPrompt && !ios)) return null
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Install the app</CardTitle>
+        <CardDescription>
+          {canPrompt
+            ? "Open Abstractor from your home screen or desktop, in its own window."
+            : "On iPhone or iPad: tap Share, then “Add to Home Screen”."}
+        </CardDescription>
+      </CardHeader>
+      {canPrompt && (
+        <CardFooter>
+          <Button className="rounded-full" onClick={() => void install()}>
+            <DownloadIcon /> Install Abstractor
+          </Button>
+        </CardFooter>
+      )}
+    </Card>
+  )
+}
+
 export default function Settings() {
   const { viewer: me, isLoading, signIn } = useSession()
 
@@ -379,6 +406,8 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      <InstallCard />
     </div>
   )
 }

@@ -10,7 +10,7 @@ import {
   query,
   type MutationCtx,
 } from "./_generated/server"
-import { fail, getViewer, requireMember } from "./lib/auth"
+import { fail, getActiveMember, getViewer, requireMember } from "./lib/auth"
 import { ensureDefaultFolder } from "./lib/folders"
 import { links, profileStatus, role } from "./lib/validators"
 
@@ -54,7 +54,7 @@ export const me = query({
   },
 })
 
-/** Public: a person's profile by handle. Public fields only (never email or auth ids). */
+/** Members: a person's profile by handle. Public fields only (never email or auth ids). */
 export const getByHandle = query({
   args: { handle: v.string() },
   returns: v.union(
@@ -73,6 +73,7 @@ export const getByHandle = query({
     v.null()
   ),
   handler: async (ctx, { handle }) => {
+    if (!(await getActiveMember(ctx))) return null
     const p = await ctx.db
       .query("profiles")
       .withIndex("by_handle", (q) => q.eq("handle", handle))

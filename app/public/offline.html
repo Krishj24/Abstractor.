@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#4d0c1a" />
+    <title>Offline · Abstractor.</title>
+    <style>
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: grid; place-items: center; text-align: center; padding: 1.5rem;
+        background: #4d0c1a; color: #fff;
+        font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      h1 { margin: 0 0 .25rem; font-size: clamp(2.5rem, 9vw, 4.5rem); line-height: .95; letter-spacing: -.02em; }
+      h1 em { display: block; font-weight: 300; }
+      p { margin: 1rem auto 0; max-width: 26rem; opacity: .75; line-height: 1.5; }
+      button {
+        margin-top: 2rem; padding: .7rem 1.4rem; border-radius: 999px; border: 0;
+        font: inherit; font-weight: 600; cursor: pointer; background: #fff; color: #4d0c1a;
+      }
+      small { display: block; margin-bottom: 1.25rem; font-family: ui-monospace, monospace; letter-spacing: .3em; text-transform: uppercase; opacity: .6; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>Abstractor.</small>
+      <h1><em>You're</em><strong>offline.</strong></h1>
+      <p>The gallery needs a connection to load what people built. Check your network and try again.</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </main>
+  </body>
+</html>

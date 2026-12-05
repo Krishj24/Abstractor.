@@ -12,10 +12,12 @@ import {
   shuffleKeys,
   type Slot,
 } from "./lib/mix"
+import { getActiveMember } from "./lib/auth"
 import { deviceIdArg, getVisitor } from "./lib/visitor"
 import { readTaste } from "./taste"
 
-// Public reads for the home feed and Drift. Live artifacts only. No ranking here.
+// Member-only reads for the home feed and Drift (empty for anyone signed out or banned).
+// Live artifacts only. No ranking here.
 // Clients fetch the feed/Drift once per seed (not as a live subscription) so the grid
 // doesn't reorder itself under the visitor whenever someone else opens something.
 
@@ -64,6 +66,8 @@ export const feed = query({
     hasMore: v.boolean(),
   }),
   handler: async (ctx, { deviceId, categorySlug, seed, limit }) => {
+    if (!(await getActiveMember(ctx)))
+      return { newcomer: true, items: [], hasMore: false }
     const n = clampLimit(limit, FEED_PAGE, FEED_MAX)
     let categoryId: Id<"categories"> | undefined
     if (categorySlug) {
@@ -127,6 +131,7 @@ export const drift = query({
   },
   returns: v.array(v.object({ artifact: artifactCard, distance })),
   handler: async (ctx, { deviceId, from, categorySlug, seed }) => {
+    if (!(await getActiveMember(ctx))) return []
     let categoryId: Id<"categories"> | undefined
     if (categorySlug) {
       const cat = await categoryBySlug(ctx, categorySlug)
@@ -212,6 +217,7 @@ export const rooms = query({
     })
   ),
   handler: async (ctx) => {
+    if (!(await getActiveMember(ctx))) return []
     const cats = await ctx.db.query("categories").withIndex("by_sortOrder").take(200)
     return await Promise.all(
       cats.map(async (c) => {
@@ -238,6 +244,7 @@ export const recent = query({
   args: {},
   returns: v.array(artifactCard),
   handler: async (ctx) => {
+    if (!(await getActiveMember(ctx))) return []
     const rows = await ctx.db
       .query("artifacts")
       .withIndex("by_status_and_postedAt", (q) => q.eq("status", "live"))

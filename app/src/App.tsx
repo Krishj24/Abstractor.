@@ -6,6 +6,7 @@ import { SessionProvider } from "@/components/session"
 import { useTheme } from "@/components/theme-provider"
 import { PageFade, ShellLayout, ZoomThrough } from "@/components/transitions"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
+import { RequireMember } from "@/components/RequireMember"
 import Admin from "@/screens/Admin"
 import ArtifactPage from "@/screens/ArtifactPage"
 import Callback from "@/screens/Callback"
@@ -41,8 +42,9 @@ function AnimatedRoutes() {
         <Route path="/" element={<ZoomThrough><Landing /></ZoomThrough>} />
         <Route path="/welcome" element={<Navigate to="/" replace />} />
         <Route path="/callback" element={<Callback />} />
-        <Route path="/drift" element={<PageFade><Drift /></PageFade>} />
-        <Route element={<ShellLayout />}>
+        {/* Everything past the front door is members-only. */}
+        <Route path="/drift" element={<RequireMember><PageFade><Drift /></PageFade></RequireMember>} />
+        <Route element={<RequireMember><ShellLayout /></RequireMember>}>
           <Route path="/feed" element={<Feed />} />
           <Route path="/a/:id" element={<ArtifactPage />} />
           <Route path="/a/:id/edit" element={<Submit />} />

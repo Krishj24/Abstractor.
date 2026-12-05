@@ -2,7 +2,7 @@ import { v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { canSee } from "./artifacts"
-import { fail, getViewer, requireMember } from "./lib/auth"
+import { fail, getActiveMember, getViewer, requireMember } from "./lib/auth"
 import { profileKey } from "./lib/visitor"
 import { bumpTaste } from "./taste"
 
@@ -31,14 +31,14 @@ const reviewShape = v.object({
   }),
 })
 
-/** Public: an artifact's reviews, newest first (same visibility as the artifact). */
+/** Members: an artifact's reviews, newest first (same visibility as the artifact). */
 export const forArtifact = query({
   args: { artifactId: v.id("artifacts") },
   returns: v.array(reviewShape),
   handler: async (ctx, { artifactId }) => {
     const a = await ctx.db.get(artifactId)
-    const viewer = await getViewer(ctx)
-    if (!a || !canSee(a, viewer)) return []
+    const viewer = await getActiveMember(ctx)
+    if (!a || !viewer || !canSee(a, viewer)) return []
     const rows = await ctx.db
       .query("reviews")
       .withIndex("by_artifactId_and_updatedAt", (q) => q.eq("artifactId", a._id))

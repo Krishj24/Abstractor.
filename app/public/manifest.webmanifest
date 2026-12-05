@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Abstractor",
+  "short_name": "Abstractor",
+  "description": "A gallery of things developers and vibe coders built. Drift through, try them live, see what's rising.",
+  "start_url": "/feed",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#4d0c1a",
+  "theme_color": "#4d0c1a",
+  "categories": ["developer tools", "entertainment"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Drift", "url": "/drift" },
+    { "name": "Leaderboards", "url": "/boards" },
+    { "name": "Post an artifact", "url": "/submit" }
+  ]
+}

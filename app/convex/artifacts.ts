@@ -9,14 +9,15 @@ import {
   query,
   type MutationCtx,
 } from "./_generated/server"
-import { fail, getViewer, requireMember } from "./lib/auth"
+import { fail, getActiveMember, requireMember } from "./lib/auth"
 import { artifactCard, toCard, toCards } from "./lib/cards"
 // Re-exported for modules that import the card builder from here (folders, saves).
 export { artifactCard, toCard }
 import { cover } from "./lib/validators"
 
 // Artifacts: one public read shape (`artifactCard`), visibility rules, and the creator's writes.
-// Visibility: live → everyone; hidden → its creator and the owner; deleted → nobody.
+// Visibility: live → any signed-in member; hidden → its creator and the owner; deleted → nobody.
+// Signed-out visitors (and banned members) get nothing.
 
 export const TITLE_MAX = 40
 export const PITCH_MAX = 140
@@ -33,7 +34,7 @@ export function canSee(a: Doc<"artifacts">, viewer: Doc<"profiles"> | null) {
   return false
 }
 
-/** Public: one artifact (respecting visibility) plus what the viewer may do with it. */
+/** Members: one artifact (respecting visibility) plus what the viewer may do with it. */
 export const get = query({
   args: { id: v.string() },
   returns: v.union(
@@ -50,8 +51,8 @@ export const get = query({
     if (!artifactId) return null
     const a = await ctx.db.get(artifactId)
     if (!a) return null
-    const viewer = await getViewer(ctx)
-    if (!canSee(a, viewer)) return null
+    const viewer = await getActiveMember(ctx)
+    if (!viewer || !canSee(a, viewer)) return null
     const card = await toCard(ctx, a)
     if (!card) return null
     const active = viewer?.status === "active"
@@ -64,17 +65,18 @@ export const get = query({
   },
 })
 
-/** Public: a creator's artifacts, newest first. Hidden ones only for the creator and the owner. */
+/** Members: a creator's artifacts, newest first. Hidden ones only for the creator and the owner. */
 export const listByCreator = query({
   args: { handle: v.string() },
   returns: v.array(artifactCard),
   handler: async (ctx, { handle }) => {
+    const viewer = await getActiveMember(ctx)
+    if (!viewer) return []
     const creator = await ctx.db
       .query("profiles")
       .withIndex("by_handle", (q) => q.eq("handle", handle))
       .unique()
     if (!creator) return []
-    const viewer = await getViewer(ctx)
     const statuses: ("live" | "hidden")[] =
       viewer?._id === creator._id || isActiveOwner(viewer)
         ? ["live", "hidden"]

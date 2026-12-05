@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog"
 import { Separator } from "@/components/ui/separator"
 
-/** Shown to signed-out visitors when they try to post, save, review or report. Hands off to AuthKit. */
+/** Shown to signed-out visitors when they try to go in, post, save, review or report. Hands off to AuthKit. */
 export function SignInDialog({
   open,
   onOpenChange,
@@ -29,8 +29,8 @@ export function SignInDialog({
         <DialogHeader>
           <DialogTitle>Sign in to {reason}</DialogTitle>
           <DialogDescription>
-            Browsing is free and open. Posting, reviewing and reporting need an
-            account. Your taste so far comes with you.
+            The gallery is for members. An account is free, and it's how you
+            wander, post, review and save.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">

@@ -1,8 +1,9 @@
 import { v } from "convex/values"
 import { query } from "./_generated/server"
+import { getActiveMember } from "./lib/auth"
 import { folderColor } from "./lib/validators"
 
-/** Public: the category list in the owner's order. Small, owner-managed table. */
+/** Members: the category list in the owner's order. Small, owner-managed table. */
 export const list = query({
   args: {},
   returns: v.array(
@@ -16,6 +17,7 @@ export const list = query({
     })
   ),
   handler: async (ctx) => {
+    if (!(await getActiveMember(ctx))) return []
     const rows = await ctx.db
       .query("categories")
       .withIndex("by_sortOrder")

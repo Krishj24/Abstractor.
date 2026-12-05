@@ -10,7 +10,7 @@ import {
   type QueryCtx,
 } from "./_generated/server"
 import { canSee } from "./artifacts"
-import { getViewer } from "./lib/auth"
+import { getActiveMember } from "./lib/auth"
 import { artifactCard, toCard } from "./lib/cards"
 import {
   dayStart,
@@ -22,7 +22,7 @@ import {
   WEIGHTS,
 } from "./lib/scoring"
 import { board as boardValidator } from "./lib/validators"
-import { utcDay } from "./lib/visitor"
+import { isMemberKey, utcDay } from "./lib/visitor"
 
 // Leaderboards (spec.md › Scoring, Leaderboards). An hourly job (convex/crons.ts) scores every
 // live artifact over the last 30 UTC days and writes today's ranks into boardSnapshots, one set
@@ -89,11 +89,12 @@ function snapshot(
 
 const entryId = (r: Doc<"boardSnapshots">) => r.artifactId ?? r.creatorId ?? ""
 
-/** Public: one board, overall or for one category, with movement and a "too quiet" flag. */
+/** Members: one board, overall or for one category, with movement and a "too quiet" flag. */
 export const get = query({
   args: { board: boardValidator, categorySlug: v.optional(v.string()) },
   returns: v.object({ quiet: v.boolean(), rows: v.array(boardRow) }),
   handler: async (ctx, { board, categorySlug }) => {
+    if (!(await getActiveMember(ctx))) return { quiet: true, rows: [] }
     let categoryId: Id<"categories"> | null = null
     if (categorySlug) {
       const c = await ctx.db
@@ -149,7 +150,7 @@ export const get = query({
   },
 })
 
-/** Public: a creator's Creators-board rank overall and in their strongest category. */
+/** Members: a creator's Creators-board rank overall and in their strongest category. */
 export const creatorRank = query({
   args: { handle: v.string() },
   returns: v.object({
@@ -161,6 +162,7 @@ export const creatorRank = query({
   }),
   handler: async (ctx, { handle }) => {
     const none = { overall: null, best: null }
+    if (!(await getActiveMember(ctx))) return none
     const p = await ctx.db
       .query("profiles")
       .withIndex("by_handle", (q) => q.eq("handle", handle))
@@ -192,7 +194,7 @@ export const creatorRank = query({
 /** Distinct visitors counted per stats call (keeps the read bounded). */
 const STATS_MAX_VISITS = 4000
 
-/** Public: an artifact's stats strip — distinct visitors and returners in 7 days, weekly rank. */
+/** Members: an artifact's stats strip — distinct visitors and returners in 7 days, weekly rank. */
 export const artifactStats = query({
   args: { artifactId: v.id("artifacts") },
   returns: v.union(
@@ -207,8 +209,8 @@ export const artifactStats = query({
   handler: async (ctx, { artifactId }) => {
     const a = await ctx.db.get(artifactId)
     if (!a) return null
-    const viewer = await getViewer(ctx)
-    if (!canSee(a, viewer)) return null
+    const viewer = await getActiveMember(ctx)
+    if (!viewer || !canSee(a, viewer)) return null
 
     const since = daysBefore(utcDay(Date.now()), WEEK - 1)
     const visits = await ctx.db
@@ -218,6 +220,8 @@ export const artifactStats = query({
     const visitors = new Set<string>()
     const returners = new Set<string>()
     for (const row of visits) {
+      // Only member visits count (anonymous device ids can be made up at will).
+      if (!isMemberKey(row.visitorKey)) continue
       visitors.add(row.visitorKey)
       if (row.returning) returners.add(row.visitorKey)
     }
@@ -477,7 +481,8 @@ export const recompute = internalAction({
         })
         for (const r of res.page) {
           const m = meta.get(r.artifactId)
-          if (!m || r.visitorKey === `p:${m.creatorId}`) continue
+          // Member visits only: a device id is free to invent, so it can't earn rank.
+          if (!m || !isMemberKey(r.visitorKey) || r.visitorKey === `p:${m.creatorId}`) continue
           add(r.artifactId, ago, visitWeight(r.returning))
         }
         if (res.isDone) break

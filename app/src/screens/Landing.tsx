@@ -26,7 +26,8 @@ const GHOST_COLORS = ["yellow", "sky", "pink", "green", "teal", "violet"]
 const PULL_MAX = 160
 const PULL_LAUNCH = 90
 
-function PullArrow({ onLaunch }: { onLaunch: () => void }) {
+/** `onLaunch` returns false when it didn't go anywhere (e.g. a sign-in prompt opened instead). */
+function PullArrow({ onLaunch }: { onLaunch: () => boolean }) {
   const x = useMotionValue(0)
   const [launching, setLaunching] = React.useState(false)
   const dragged = React.useRef(false)
@@ -39,7 +40,12 @@ function PullArrow({ onLaunch }: { onLaunch: () => void }) {
   const launch = () => {
     setLaunching(true)
     // Snap forward off the right edge, then the page zooms through to the gallery.
-    animate(x, window.innerWidth, { duration: 0.42, ease: [0.5, 0, 0.75, 0] }).then(onLaunch)
+    animate(x, window.innerWidth, { duration: 0.42, ease: [0.5, 0, 0.75, 0] }).then(() => {
+      if (onLaunch()) return
+      // Didn't go in: bring the arrow back so it can be pulled again.
+      setLaunching(false)
+      springBack()
+    })
   }
   const springBack = () => animate(x, 0, { type: "spring", stiffness: 520, damping: 16 })
 
@@ -91,11 +97,24 @@ export default function Landing() {
   const navigate = useNavigate()
   const { requireSignIn, signIn, viewAs } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
+  const signedIn = viewAs !== "signed-out"
+
+  // The gallery is members-only: every way in asks signed-out visitors to log in first.
+  // Returns whether it actually went in (the pull-arrow springs back when it didn't).
+  const enter = (path: string) => {
+    if (!signedIn) {
+      requireSignIn("step inside")
+      return false
+    }
+    navigate(path)
+    return true
+  }
 
   // Real covers: the newest posts plus each room's newest, de-duplicated. A small gallery
   // repeats round the ring so the arc stays full; an empty one shows no tiles at all.
-  const recent = useQuery(api.feed.recent)
-  const rooms = useQuery(api.feed.rooms)
+  // Members only: signed-out visitors see empty frames (the server returns nothing to them).
+  const recent = useQuery(api.feed.recent, signedIn ? {} : "skip")
+  const rooms = useQuery(api.feed.rooms, signedIn ? {} : "skip")
   const tiles = React.useMemo(() => {
     const seen = new Set<string>()
     const pool = [...(recent ?? []), ...(rooms ?? []).flatMap((r) => r.covers)].filter((a) =>
@@ -107,7 +126,9 @@ export default function Landing() {
   }, [recent, rooms])
 
   // Loaded, and still nothing posted: hang empty frames on the ring instead of leaving it bare.
-  const bare = recent !== undefined && rooms !== undefined && tiles.length === 0
+  const bare = signedIn && recent !== undefined && rooms !== undefined && tiles.length === 0
+  // Empty frames also stand in for the covers while signed out.
+  const frames = bare || !signedIn
 
   // Each tile sits at its own angle on a ring that is itself turning, so "up" inside a
   // tile points away from the centre. On hover the ring pauses; read its angle then and
@@ -163,13 +184,17 @@ export default function Landing() {
         // header (~7.5rem), and it never shrinks below 320px or the tiles would run into
         // the hero text.
       >
-        {bare &&
+        {frames &&
           Array.from({ length: TILE_COUNT }, (_, i) => (
             <button
               key={i}
               type="button"
-              aria-label="Post the first artifact"
-              onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}
+              aria-label={signedIn ? "Post the first artifact" : "Log in to step inside"}
+              onClick={() =>
+                signedIn
+                  ? requireSignIn("post an artifact", () => navigate("/submit"))
+                  : requireSignIn("step inside")
+              }
               className="group/ghost absolute top-1/2 left-1/2 -mt-[1.625rem] -ml-[1.625rem] block size-[3.25rem] cursor-pointer outline-none max-md:odd:hidden md:-mt-12 md:-ml-12 md:size-24"
               style={{ transform: `rotate(${(360 / TILE_COUNT) * i}deg) translateY(calc(var(--ring-r) * -1))` }}
             >
@@ -227,7 +252,9 @@ export default function Landing() {
         </p>
         <Headline light="Wander" bold="in." className="md:text-8xl" />
         <p className="mt-4 text-sm font-medium tracking-tight text-foreground/70">
-          {bare ? (
+          {!signedIn ? (
+            <>Log in to step inside.</>
+          ) : bare ? (
             <>The walls are bare. <span className="md:hidden">Tap</span>
             <span className="hidden md:inline">Click</span> a frame to hang the first one.</>
           ) : (
@@ -242,10 +269,10 @@ export default function Landing() {
           ones that stick.
         </p>
         <div className="mt-8 flex items-center gap-3">
-          <Button className="rounded-full px-5" onClick={() => navigate("/drift")}>
+          <Button className="rounded-full px-5" onClick={() => enter("/drift")}>
             Start drifting
           </Button>
-          <Button variant="outline" className="rounded-full px-5" onClick={() => navigate("/feed")}>
+          <Button variant="outline" className="rounded-full px-5" onClick={() => enter("/feed")}>
             Browse the gallery
           </Button>
         </div>
@@ -256,7 +283,7 @@ export default function Landing() {
       </p>
 
       {/* big round arrow: pull it back like a slingshot and let go to fly into the gallery */}
-      <PullArrow onLaunch={() => navigate("/feed")} />
+      <PullArrow onLaunch={() => enter("/feed")} />
 
       <Tooltip>
         <TooltipTrigger asChild>
@@ -264,7 +291,7 @@ export default function Landing() {
             variant="secondary"
             size="icon-lg"
             className="absolute right-6 bottom-6 z-10 size-12 rounded-full md:right-10"
-            onClick={() => navigate("/boards")}
+            onClick={() => enter("/boards")}
             aria-label="Leaderboards"
           >
             <TrophyIcon className="size-5" />

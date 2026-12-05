@@ -91,7 +91,20 @@ function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
 
       {a.embeddable ? (
         live ? (
-          <iframe ref={frameRef} src={a.url} title={a.title} allowFullScreen className="aspect-[16/10] w-full bg-background" />
+          // Someone else's page, running inside ours. Sandboxed so it can't send the whole tab
+          // elsewhere (no allow-top-navigation), start downloads, or reach any other powers. It
+          // keeps what a real app needs: scripts, its own storage, forms, popups, dialogs, and
+          // pointer lock. allow-same-origin only gives the page ITS OWN origin's storage; it
+          // is cross-origin to Abstractor, and X-Frame-Options stops Abstractor framing itself.
+          <iframe
+            ref={frameRef}
+            src={a.url}
+            title={a.title}
+            allowFullScreen
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-pointer-lock"
+            referrerPolicy="strict-origin-when-cross-origin"
+            className="aspect-[16/10] w-full bg-background"
+          />
         ) : (
           <div className="relative">
             <ArtifactCover artifact={a} aspect="fill" className="aspect-[16/10] w-full" />
