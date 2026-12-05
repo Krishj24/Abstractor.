@@ -6,6 +6,7 @@ import {
   cover,
   folderColor,
   links,
+  moods,
   profileStatus,
   reportReason,
   reportStatus,
@@ -31,6 +32,8 @@ export default defineSchema({
     links,
     role,
     status: profileStatus,
+    /** Colour moods, synced from the browser. Absent until someone sets one. */
+    moods: v.optional(moods),
   })
     .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_handle", ["handle"])

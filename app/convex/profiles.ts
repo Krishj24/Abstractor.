@@ -12,7 +12,7 @@ import {
 } from "./_generated/server"
 import { fail, getActiveMember, getViewer, requireMember } from "./lib/auth"
 import { ensureDefaultFolder } from "./lib/folders"
-import { links, profileStatus, role } from "./lib/validators"
+import { links, moods, profileStatus, role } from "./lib/validators"
 
 const viewerValidator = v.object({
   _id: v.id("profiles"),
@@ -26,6 +26,7 @@ const viewerValidator = v.object({
   links,
   role,
   status: profileStatus,
+  moods: v.union(moods, v.null()),
 })
 
 function toViewer(p: Doc<"profiles">) {
@@ -41,6 +42,7 @@ function toViewer(p: Doc<"profiles">) {
     links: p.links,
     role: p.role,
     status: p.status,
+    moods: p.moods ?? null,
   }
 }
 
@@ -352,6 +354,44 @@ export const updateMine = mutation({
     if (dropOld && viewer.avatarStorageId)
       await ctx.storage.delete(viewer.avatarStorageId)
     await ctx.db.patch(viewer._id, patch)
+    return null
+  },
+})
+
+const HEX_RE = /^#[0-9A-Fa-f]{6}$/
+const MOODS_MAX = 12
+const MOOD_NAME_MAX = 24
+
+/**
+ * Member: remember my colour moods (the one in use + the named ones) so they follow me to
+ * other devices. `null` forgets them all. Colours must be "#RRGGBB"; at most 12 named moods.
+ */
+export const setMoods = mutation({
+  args: { moods: v.union(moods, v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { moods: next }) => {
+    const viewer = await requireMember(ctx)
+    if (next === null) {
+      await ctx.db.patch(viewer._id, { moods: undefined })
+      return null
+    }
+    const colours = (s: (typeof next.saved)[number]["state"] | null) =>
+      s === null ? [] : s.mode === "mood" ? [s.color] : [s.room, s.board, s.card, s.ink, s.accent]
+    const all = [next.active, ...next.saved.map((m) => m.state)].flatMap(colours)
+    if (!all.every((c) => HEX_RE.test(c))) fail("INVALID", "Those colours aren't valid.")
+    if (next.saved.length > MOODS_MAX)
+      fail("INVALID", `Keep it to ${MOODS_MAX} saved moods or fewer.`)
+    const ids = new Set<string>()
+    const saved = next.saved.map((m) => {
+      const name = m.name.trim().replace(/\s+/g, " ")
+      if (!name || name.length > MOOD_NAME_MAX)
+        fail("INVALID", `Name each mood in ${MOOD_NAME_MAX} characters or fewer.`)
+      const id = name.toLowerCase()
+      if (ids.has(id)) fail("INVALID", "Two moods have the same name.")
+      ids.add(id)
+      return { id, name, state: m.state }
+    })
+    await ctx.db.patch(viewer._id, { moods: { active: next.active, saved } })
     return null
   },
 })

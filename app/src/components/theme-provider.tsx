@@ -4,10 +4,14 @@ import {
   clearMood,
   flipState,
   loadMood,
+  loadSaved,
   MOOD_KEY,
   paintMood,
+  persistSaved,
+  SAVED_KEY,
   saveMood,
   type MoodState,
+  type SavedMood,
 } from "@/lib/mood"
 
 type Theme = "dark" | "light" | "system"
@@ -26,6 +30,9 @@ type ThemeProviderState = {
   /** A visitor's own colours, or null for the stock archive look. */
   mood: MoodState | null
   setMood: (mood: MoodState | null) => void
+  /** The person's named moods. */
+  saved: SavedMood[]
+  setSaved: (saved: SavedMood[]) => void
   /** What's on screen right now, mood or not. */
   isDark: boolean
   /** Lights on / off: flips the theme, or the lightness of the current mood. */
@@ -110,6 +117,12 @@ export function ThemeProvider({
   })
 
   const [mood, setMoodState] = React.useState<MoodState | null>(loadMood)
+
+  const [saved, setSavedState] = React.useState<SavedMood[]>(loadSaved)
+  const setSaved = React.useCallback((next: SavedMood[]) => {
+    persistSaved(next)
+    setSavedState(next)
+  }, [])
 
   const setMood = React.useCallback((next: MoodState | null) => {
     saveMood(next)
@@ -232,6 +245,11 @@ export function ThemeProvider({
         return
       }
 
+      if (event.key === SAVED_KEY) {
+        setSavedState(loadSaved())
+        return
+      }
+
       if (event.key !== storageKey) {
         return
       }
@@ -257,10 +275,12 @@ export function ThemeProvider({
       setTheme,
       mood,
       setMood,
+      saved,
+      setSaved,
       isDark,
       flipLights,
     }),
-    [theme, setTheme, mood, setMood, isDark, flipLights]
+    [theme, setTheme, mood, setMood, saved, setSaved, isDark, flipLights]
   )
 
   return (

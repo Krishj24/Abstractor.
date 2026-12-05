@@ -71,3 +71,29 @@ export const links = v.object({
   x: v.optional(v.string()),
   site: v.optional(v.string()),
 })
+
+/**
+ * A person's colour mood (src/lib/mood.ts): either one colour everything derives from,
+ * or five hand-picked ones. Colours are "#RRGGBB"; setMoods checks the format.
+ */
+export const moodState = v.union(
+  v.object({ mode: v.literal("mood"), color: v.string() }),
+  v.object({
+    mode: v.literal("custom"),
+    room: v.string(),
+    board: v.string(),
+    card: v.string(),
+    ink: v.string(),
+    accent: v.string(),
+  })
+)
+export const savedMood = v.object({
+  id: v.string(),
+  name: v.string(),
+  state: moodState,
+})
+/** What follows a member across devices: the mood in use, and their named moods. */
+export const moods = v.object({
+  active: v.union(moodState, v.null()),
+  saved: v.array(savedMood),
+})

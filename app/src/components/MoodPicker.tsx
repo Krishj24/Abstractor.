@@ -10,19 +10,17 @@ import {
   buildTheme,
   contrast,
   hsvToRgb,
-  addSaved,
   inputsFromMood,
-  loadSaved,
   normaliseHex,
   parseHex,
   PRESETS,
   resolveInputs,
-  removeSaved,
   rgbToHsv,
   stockInputs,
   toHex,
+  withoutSaved,
+  withSaved,
   type MoodState,
-  type SavedMood,
   type Inputs,
 } from "@/lib/mood"
 
@@ -188,10 +186,9 @@ const SURFACES: { key: keyof Inputs; label: string; hint: string }[] = [
 // ---------------------------------------------------------------- the panel
 
 export function MoodPicker({ className }: { className?: string }) {
-  const { mood, setMood, isDark } = useTheme()
+  const { mood, setMood, saved, setSaved, isDark } = useTheme()
   const [tab, setTab] = React.useState<"mood" | "custom">(mood?.mode ?? "mood")
   const [editing, setEditing] = React.useState<keyof Inputs>("board")
-  const [saved, setSaved] = React.useState<SavedMood[]>(loadSaved)
   const [name, setName] = React.useState("")
 
   // What's showing right now, as five colours (a mood, or the stock look).
@@ -353,7 +350,7 @@ export function MoodPicker({ className }: { className?: string }) {
                     <button
                       type="button"
                       aria-label={`Delete ${m.name}`}
-                      onClick={() => setSaved(removeSaved(m.id))}
+                      onClick={() => setSaved(withoutSaved(saved, m.id))}
                       className="mr-1 rounded-full p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <XIcon className="size-3" />
@@ -368,7 +365,7 @@ export function MoodPicker({ className }: { className?: string }) {
             onSubmit={(e) => {
               e.preventDefault()
               if (!mood || !name.trim()) return
-              setSaved(addSaved(name, mood))
+              setSaved(withSaved(saved, name, mood))
               setName("")
             }}
           >

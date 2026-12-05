@@ -353,7 +353,8 @@ export function loadSaved(): SavedMood[] {
   }
 }
 
-function writeSaved(list: SavedMood[]) {
+/** Remember the list in this browser (the provider calls this whenever it changes). */
+export function persistSaved(list: SavedMood[]) {
   try {
     localStorage.setItem(SAVED_KEY, JSON.stringify(list))
   } catch {
@@ -361,20 +362,44 @@ function writeSaved(list: SavedMood[]) {
   }
 }
 
-/** Saving under an existing name replaces it. Returns the new list. */
-export function addSaved(name: string, state: MoodState): SavedMood[] {
+/** Saving under an existing name replaces it. */
+export function withSaved(list: SavedMood[], name: string, state: MoodState): SavedMood[] {
   const clean = name.trim().replace(/\s+/g, " ").slice(0, 24)
-  if (!clean) return loadSaved()
+  if (!clean) return list
   const id = clean.toLowerCase()
-  const next = [...loadSaved().filter((m) => m.id !== id), { id, name: clean, state }].slice(-MAX_SAVED)
-  writeSaved(next)
-  return next
+  return [...list.filter((m) => m.id !== id), { id, name: clean, state }].slice(-MAX_SAVED)
 }
 
-export function removeSaved(id: string): SavedMood[] {
-  const next = loadSaved().filter((m) => m.id !== id)
-  writeSaved(next)
-  return next
+export function withoutSaved(list: SavedMood[], id: string): SavedMood[] {
+  return list.filter((m) => m.id !== id)
+}
+
+// ---------------------------------------------------------------- syncing with a profile
+
+/** Everything about moods that follows a member between devices. */
+export type Moods = { active: MoodState | null; saved: SavedMood[] }
+
+const canonState = (s: MoodState) =>
+  s.mode === "mood"
+    ? { mode: "mood", color: s.color }
+    : { mode: "custom", room: s.room, board: s.board, card: s.card, ink: s.ink, accent: s.accent }
+
+/**
+ * A stable string for comparing moods from the browser and from the server (key order and
+ * "nothing set" forms can differ). Null when there's nothing to remember.
+ */
+export function canonMoods(m: Moods | null): string | null {
+  if (!m || (m.active === null && m.saved.length === 0)) return null
+  return JSON.stringify({
+    active: m.active && canonState(m.active),
+    saved: m.saved.map((x) => ({ id: x.id, name: x.name, state: canonState(x.state) })),
+  })
+}
+
+/** Two lists of saved moods as one: `primary` wins on a shared name, `other`'s extras are kept. */
+export function mergeSaved(primary: SavedMood[], other: SavedMood[]): SavedMood[] {
+  const have = new Set(primary.map((m) => m.id))
+  return [...primary, ...other.filter((m) => !have.has(m.id))].slice(-MAX_SAVED)
 }
 
 export const PRESETS: { name: string; color: string }[] = [

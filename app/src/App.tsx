@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AnimatePresence, MotionConfig } from "motion/react"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { MoodSync } from "@/components/MoodSync"
 import { SessionProvider } from "@/components/session"
 import { useTheme } from "@/components/theme-provider"
 import { PageFade, ShellLayout, ZoomThrough } from "@/components/transitions"
@@ -69,6 +70,7 @@ export function App() {
       <MotionConfig reducedMotion="user">
         <TooltipProvider>
           <SessionProvider>
+            <MoodSync />
             <AnimatedRoutes />
             <ThemedToaster />
           </SessionProvider>
