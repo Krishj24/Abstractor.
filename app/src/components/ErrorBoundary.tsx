@@ -14,6 +14,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: unknown) {
+    console.error("[ErrorBoundary]", error)
     toastError(error)
   }
 
@@ -33,6 +34,7 @@ export class ErrorBoundary extends React.Component<
         <p className="max-w-sm text-sm text-muted-foreground">
           {errorMessage(this.state.error)}
         </p>
+        {this.state.error instanceof Error && (<p className="max-w-lg font-mono text-[0.7rem] break-words text-muted-foreground/70">{this.state.error.message.slice(0, 300)}</p>)}
         <div className="flex gap-2">
           <Button
             variant="outline"

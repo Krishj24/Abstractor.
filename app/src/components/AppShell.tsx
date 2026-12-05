@@ -89,10 +89,33 @@ function Search({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boole
   )
 }
 
+/** The little "new message" dot. Isolated so that if it ever fails, the rest of the page still loads. */
+class DotBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+function UnreadCount() {
+  const unread = useQuery(api.messages.unreadCount) ?? 0
+  return unread > 0 ? <span className="ml-1.5 inline-block size-2 rounded-full bg-glow align-middle" /> : null
+}
+
+function UnreadDot() {
+  return (
+    <DotBoundary>
+      <UnreadCount />
+    </DotBoundary>
+  )
+}
+
 function NavLinks({ onNavigate, className }: { onNavigate?: () => void; className?: string }) {
   const { me, requireSignIn } = useSession()
   const navigate = useNavigate()
-  const unread = useQuery(api.messages.unreadCount, me ? {} : "skip") ?? 0
   return (
     <nav className={cn("flex items-center", className)}>
       {nav.map((item, i) => (
@@ -116,7 +139,7 @@ function NavLinks({ onNavigate, className }: { onNavigate?: () => void; classNam
             }
           >
             {item.label}
-            {item.to === "/messages" && unread > 0 && <span className="ml-1.5 inline-block size-2 rounded-full bg-glow align-middle" />}
+            {item.to === "/messages" && me && <UnreadDot />}
           </NavLink>
         </React.Fragment>
       ))}
