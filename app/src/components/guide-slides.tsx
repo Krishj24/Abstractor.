@@ -40,7 +40,7 @@ export type Slide = {
   /** Anything longer than a couple of lines (the phone steps). */
   Details?: React.ComponentType<{ go: Go }>
   Stage: React.ComponentType<{ active: boolean }>
-  Action?: React.ComponentType<{ go: Go }>
+  Action?: React.ComponentType<{ go: Go; next: () => void }>
 }
 
 /** Counts up every `ms` while the slide is on screen, for the stages that move by themselves. */
@@ -63,6 +63,50 @@ function Pill({ children, onClick, variant }: { children: React.ReactNode; onCli
 }
 
 // ---------------------------------------------------------------- stages
+
+// What the "I already know everything" button says back, one per tap.
+const COMEBACKS = [
+  "…do you, though?",
+  "Even that you can repaint the whole room?",
+  "That your thing gets its own share card?",
+  "That coming back is what lifts the charts?",
+  "Fine. Swipe, and prove us wrong.",
+]
+
+function KnowItAllStage() {
+  const [taps, setTaps] = React.useState(0)
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
+      <button
+        type="button"
+        onClick={() => setTaps((n) => Math.min(n + 1, COMEBACKS.length))}
+        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {/* Keyed by the tap count, so it shakes its head every time. */}
+        <motion.span
+          key={taps}
+          className="block rounded-full border-2 border-dashed border-foreground/40 bg-card px-5 py-2.5 font-semibold shadow-lg"
+          initial={false}
+          animate={{ rotate: taps ? [0, -7, 6, -4, 0] : -3 }}
+          transition={{ duration: 0.5 }}
+        >
+          I already know everything
+        </motion.span>
+      </button>
+      <div className="flex h-16 items-center" aria-live="polite">
+        <motion.p
+          key={taps}
+          className="font-hand text-2xl leading-tight text-balance"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: EASE }}
+        >
+          {taps === 0 ? "go on, tap it" : COMEBACKS[taps - 1]}
+        </motion.p>
+      </div>
+    </div>
+  )
+}
 
 const TILES = ["bg-folder-yellow", "bg-folder-sky", "bg-folder-pink", "bg-folder-green", "bg-folder-violet"]
 
@@ -423,7 +467,16 @@ function ShareAction({ go }: { go: Go }) {
 
 export const SLIDES: Slide[] = [
   {
+    // For everyone about to close this because they've got it already.
     id: "start",
+    name: "Know it all?",
+    title: "We know. You know.",
+    body: "We understand that feeling of knowing everything and not needing a guide. But trust us, this one’s worth it.",
+    Stage: KnowItAllStage,
+    Action: ({ next }) => <Pill onClick={next}>Okay, show me</Pill>,
+  },
+  {
+    id: "welcome",
     name: "Welcome",
     title: "Wander in.",
     body: "A gallery of tools, toys, games and gloriously useless experiments people built. Try them live. Keep the ones that stick. Slide through to see how.",

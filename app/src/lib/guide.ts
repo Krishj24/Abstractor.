@@ -3,7 +3,7 @@ import * as React from "react"
 // The app guide is a popup that opens over whatever page you're on. The popup itself lives in
 // components/AppGuide.tsx; anything that wants to open it uses this hook.
 
-export type GuideSlide = "start" | "drift" | "colour" | "keep" | "charts" | "post" | "share" | "people" | "phone"
+export type GuideSlide = "start" | "welcome" | "drift" | "colour" | "keep" | "charts" | "post" | "share" | "people" | "phone"
 
 export const GuideContext = React.createContext<((slide?: GuideSlide) => void) | null>(null)
 

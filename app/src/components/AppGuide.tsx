@@ -129,7 +129,7 @@ function Deck({ start, close }: { start: GuideSlide; close: () => void }) {
                 )}
                 {Action && (
                   <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    <Action go={go} />
+                    <Action go={go} next={() => api?.scrollNext(reduce)} />
                   </div>
                 )}
               </div>
