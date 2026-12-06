@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { useChatKeys } from "@/components/chat-keys"
+import { useSession } from "@/components/session"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { cn } from "@/lib/utils"
 import { relativeDate } from "@/lib/gallery"
@@ -85,9 +86,17 @@ function InboxRow({
 
 function Inbox({ active, keys }: { active?: string; keys: Keys }) {
   const inbox = useQuery(api.messages.inbox, { deviceId: keys.deviceId })
-  const people = useQuery(api.follows.connections)
+  const { me } = useSession()
+  // Everyone I follow or who follows me. Only mutual follows can chat; the rest are shown with
+  // what's missing so it's clear how to get there.
+  const following = useQuery(api.follows.following, me ? { handle: me } : "skip")
+  const followers = useQuery(api.follows.followers, me ? { handle: me } : "skip")
   const known = new Set(inbox?.map((c) => c.person.handle))
-  const fresh = people?.filter((p) => !known.has(p.handle)) ?? []
+  const byHandle = new Map<string, NonNullable<typeof following>[number]>()
+  for (const p of [...(following ?? []), ...(followers ?? [])]) byHandle.set(p.handle, p)
+  const fresh = [...byHandle.values()]
+    .filter((p) => !known.has(p.handle))
+    .sort((a, b) => Number(b.iFollow && b.followsMe) - Number(a.iFollow && a.followsMe) || a.name.localeCompare(b.name))
 
   if (inbox === undefined) return <Skeleton className="h-64 rounded-3xl" />
   return (
@@ -105,21 +114,31 @@ function Inbox({ active, keys }: { active?: string; keys: Keys }) {
           <p className="px-3 pt-4 pb-1 font-mono text-[0.7rem] tracking-widest text-muted-foreground uppercase">
             Start a chat
           </p>
-          {fresh.map((p) => (
-            <Link
-              key={p._id}
-              to={`/messages/${p.handle}`}
-              className="flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-muted"
-            >
-              <PersonAvatar person={p} className="size-8" />
-              <span className="text-sm">{p.name}</span>
-            </Link>
-          ))}
+          {fresh.map((p) => {
+            const mutual = p.iFollow && p.followsMe
+            return (
+              <Link
+                key={p._id}
+                to={mutual ? `/messages/${p.handle}` : `/u/${p.handle}`}
+                className="flex items-center gap-3 rounded-2xl px-3 py-2 hover:bg-muted"
+              >
+                <PersonAvatar person={p} className="size-8" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{p.name}</span>
+                  {!mutual && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {p.followsMe ? "Follows you. Follow back to chat" : "Waiting for them to follow back"}
+                    </span>
+                  )}
+                </span>
+              </Link>
+            )
+          })}
         </>
       )}
       {inbox.length === 0 && fresh.length === 0 && (
         <p className="px-3 py-6 text-sm text-muted-foreground">
-          Nothing yet. Follow people and get followed back to start chatting.
+          Nothing yet. Follow people and get followed back to start chatting. Find them from a profile or the gallery.
         </p>
       )}
     </div>

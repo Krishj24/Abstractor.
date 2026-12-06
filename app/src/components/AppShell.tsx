@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
+import { HeaderSocial } from "@/components/HeaderSocial"
 import { MoodPicker } from "@/components/MoodPicker"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useQuery } from "convex/react"
@@ -183,6 +184,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setSearchOpen(true)} aria-label="Search">
               <SearchIcon />
             </Button>
+            {person && <HeaderSocial />}
             <Button className="hidden rounded-full px-5 md:inline-flex" onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}>
               <PlusIcon /> Post yours
             </Button>
