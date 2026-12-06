@@ -28,7 +28,7 @@ export function artifactCardInput(
     footer: host(),
     image: {
       url: a.coverUrl,
-      hues: a.cover.hues,
+      hues: [a.cover.hues[0], a.cover.hues[1]],
       mono: a.cover.hues[0] === 0 && a.cover.hues[1] === 0,
       initials: a.title.slice(0, 2),
       round: false,

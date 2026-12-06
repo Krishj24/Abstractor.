@@ -270,7 +270,9 @@ export default function Landing() {
                 <span className="absolute bottom-[4.25rem] left-0 -translate-x-1/2 translate-y-1 rounded-2xl bg-background/85 px-3.5 py-1.5 text-center text-sm font-medium whitespace-nowrap opacity-0 shadow-lg ring-1 ring-border backdrop-blur transition-[opacity,translate] duration-300 ease-out group-hover/tile:translate-y-0 group-hover/tile:opacity-100 group-hover/tile:delay-100 group-focus-visible/tile:translate-y-0 group-focus-visible/tile:opacity-100 group-data-[label-below=true]/tile:top-[2.75rem] group-data-[label-below=true]/tile:bottom-auto md:bottom-[6.25rem] md:group-data-[label-below=true]/tile:bottom-auto">
                   {a.title}
                   {/* Say what a click does, so nobody has to find out by trying. */}
-                  <span className="block text-xs font-normal text-muted-foreground">Click to try it →</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {viewAs === "signed-out" ? "Click for a peek →" : "Click to try it →"}
+                  </span>
                 </span>
               </div>
             </>
@@ -299,6 +301,12 @@ export default function Landing() {
           ) : bare ? (
             <>The walls are bare. <span className="md:hidden">Tap</span>
             <span className="hidden md:inline">Click</span> a frame to hang the first one.</>
+          ) : viewAs === "signed-out" ? (
+            // Apps only run for members, so don't promise a try that ends at a sign-in wall.
+            <>
+              <span className="md:hidden">Tap</span>
+              <span className="hidden md:inline">Click</span> any tile for a peek. Join free to play.
+            </>
           ) : (
             <>
               <span className="md:hidden">Tap any tile to try it out.</span>
