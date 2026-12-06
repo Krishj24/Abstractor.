@@ -74,6 +74,7 @@
   --color-rise: var(--rise);
   --color-fall: var(--fall);
   --color-glow: var(--glow);
+  --color-glow-foreground: var(--glow-foreground);
   --color-folder-yellow: var(--folder-yellow);
   --color-folder-orange: var(--folder-orange);
   --color-folder-red: var(--folder-red);
@@ -144,6 +145,7 @@
   --rise: #4E6E8E;
   --fall: #8E2420;
   --glow: #A23A2E;
+  --glow-foreground: #F3E5C2;
   --folder-yellow: #E6CF96;
   --folder-orange: #9A4A2A;
   --folder-red: #490B0C;
@@ -196,6 +198,7 @@
   --rise: #A4BCD4;
   --fall: #D26A5F;
   --glow: #D9805F;
+  --glow-foreground: #1D120E;
   --folder-yellow: #D9C188;
   --folder-orange: #A9573A;
   --folder-red: #7A1E1C;

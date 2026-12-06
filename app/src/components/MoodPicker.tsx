@@ -208,6 +208,7 @@ export function MoodPicker({ className }: { className?: string }) {
   const textOnBoard = contrast(rgb(current.ink), rgb(current.board))
   const textOnCard = contrast(rgb(current.ink), rgb(current.card))
   const accentOnBoard = contrast(rgb(current.accent), rgb(current.board))
+  const textOnRoom = contrast(rgb(current.ink), rgb(current.room))
 
   // If hand-picked colours make the page unreadable, this panel must stay usable:
   // it falls back to a palette derived from the board alone, so you can always fix things.
@@ -315,6 +316,7 @@ export function MoodPicker({ className }: { className?: string }) {
             </div>
             <p className="text-xs text-muted-foreground">
               Every surface is yours. We only warn when something gets hard to read.
+              {textOnRoom < 4.5 && " The room is too close to your text colour, so we shift it a little on screen to keep words readable."}
             </p>
           </TabsContent>
         </Tabs>

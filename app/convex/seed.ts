@@ -74,7 +74,65 @@ const STARTING_CATEGORIES: {
     name: "Learning & explainers",
     neighbours: ["data", "ai"],
   },
+  // Added after launch, for things the first eleven don't cover (an F1 standings board,
+  // a recipe box, a synth). A keyword matcher on the post form (src/lib/suggest-category.ts)
+  // keys off these slugs, so keep them in step.
+  { slug: "sports", color: "green", name: "Sports & racing", neighbours: ["data", "games"] },
+  { slug: "health", color: "teal", name: "Health & fitness", neighbours: ["daily", "science"] },
+  { slug: "music", color: "violet", name: "Music & audio", neighbours: ["art", "toys"] },
+  { slug: "news", color: "orange", name: "News & current affairs", neighbours: ["data", "finance"] },
+  { slug: "travel", color: "sky", name: "Travel & maps", neighbours: ["daily", "data"] },
+  { slug: "food", color: "yellow", name: "Food & cooking", neighbours: ["daily", "health"] },
+  { slug: "social", color: "pink", name: "Social & community", neighbours: ["fun", "daily"] },
+  { slug: "design", color: "red", name: "Design & colour", neighbours: ["art", "dev"] },
+  { slug: "science", color: "blue", name: "Science & space", neighbours: ["learn", "data"] },
+  { slug: "portfolio", color: "lime", name: "Portfolios & personal sites", neighbours: ["design", "dev"] },
+  { slug: "writing", color: "white", name: "Writing & language", neighbours: ["learn", "office"] },
+  { slug: "automation", color: "green", name: "Automation & bots", neighbours: ["dev", "ai"] },
+  { slug: "web3", color: "orange", name: "Web3 & crypto", neighbours: ["finance", "dev"] },
+  { slug: "entertainment", color: "pink", name: "Movies, TV & books", neighbours: ["fun", "art"] },
+  // The catch-all, so nobody is stuck when nothing fits.
+  { slug: "other", color: "white", name: "Something else", neighbours: ["toys", "fun"] },
 ]
+
+/**
+ * Idempotent: adds any starting category whose slug (or name) isn't there yet, after the
+ * existing ones, and leaves everything the owner already made alone. This is how a live
+ * gallery picks up categories added to the list above.
+ * Run: npx convex run seed:addMissingCategories
+ */
+export const addMissingCategories = internalMutation({
+  args: {},
+  returns: v.object({ added: v.array(v.string()) }),
+  handler: async (ctx) => {
+    const existing = await ctx.db.query("categories").withIndex("by_sortOrder").take(200)
+    const bySlug = new Map<string, Id<"categories">>(existing.map((c) => [c.slug, c._id]))
+    const names = new Set(existing.map((c) => c.name.trim().toLowerCase()))
+    let next = existing.length ? existing[existing.length - 1].sortOrder + 1 : 0
+
+    const fresh = STARTING_CATEGORIES.filter(
+      (c) => !bySlug.has(c.slug) && !names.has(c.name.toLowerCase())
+    )
+    for (const c of fresh) {
+      bySlug.set(
+        c.slug,
+        await ctx.db.insert("categories", {
+          name: c.name,
+          slug: c.slug,
+          color: c.color,
+          sortOrder: next++,
+          neighbours: [],
+        })
+      )
+    }
+    for (const c of fresh) {
+      await ctx.db.patch(bySlug.get(c.slug)!, {
+        neighbours: c.neighbours.flatMap((s) => (bySlug.has(s) ? [bySlug.get(s)!] : [])),
+      })
+    }
+    return { added: fresh.map((c) => c.name) }
+  },
+})
 
 /** Idempotent: inserts the starting categories only when the table is empty. */
 export const categories = internalMutation({

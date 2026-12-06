@@ -95,6 +95,40 @@ export const getByHandle = query({
   },
 })
 
+/**
+ * Public: the gallery owner's public profile, for the Contact page. Public fields only
+ * (never the email). Null until an owner has signed in once.
+ */
+export const owner = query({
+  args: {},
+  returns: v.union(
+    v.object({
+      handle: v.string(),
+      name: v.string(),
+      avatarUrl: v.union(v.string(), v.null()),
+      hue: v.number(),
+      bio: v.string(),
+      links,
+    }),
+    v.null()
+  ),
+  handler: async (ctx) => {
+    const p = await ctx.db
+      .query("profiles")
+      .withIndex("by_role", (q) => q.eq("role", "owner"))
+      .first()
+    if (!p || p.status !== "active") return null
+    return {
+      handle: p.handle,
+      name: p.name,
+      avatarUrl: p.avatarUrl ?? null,
+      hue: p.hue,
+      bio: p.bio,
+      links: p.links,
+    }
+  },
+})
+
 type WorkosUser = {
   email: string | null
   emailVerified: boolean

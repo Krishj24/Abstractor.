@@ -26,7 +26,7 @@ class Boundary extends React.Component<{ children: React.ReactNode }, { failed: 
 function Badge({ n }: { n: number }) {
   if (n <= 0) return null
   return (
-    <span className="absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-glow px-1 font-mono text-[0.6rem] leading-4 font-semibold text-background ring-2 ring-board">
+    <span className="absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full bg-glow px-1 font-mono text-[0.6rem] leading-4 font-semibold text-glow-foreground ring-2 ring-board">
       {n > 9 ? "9+" : n}
     </span>
   )

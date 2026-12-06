@@ -155,7 +155,7 @@ const css = (rgb: Rgb, alpha?: number) => {
 export const MOOD_VARS = [
   "--background", "--board", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground",
   "--primary", "--primary-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground",
-  "--accent", "--accent-foreground", "--destructive", "--border", "--input", "--ring", "--rise", "--fall", "--glow",
+  "--accent", "--accent-foreground", "--destructive", "--border", "--input", "--ring", "--rise", "--fall", "--glow", "--glow-foreground",
   "--sidebar", "--sidebar-foreground", "--sidebar-primary", "--sidebar-primary-foreground", "--sidebar-accent",
   "--sidebar-accent-foreground", "--sidebar-border", "--sidebar-ring",
 ] as const
@@ -176,11 +176,19 @@ export function buildTheme(inputs: Inputs): Built {
   const accentSurface = mix(board, ink, 0.11)
   const mutedInk = ensureContrast(mix(ink, board, 0.35), board, 4.5)
 
+  // The room is a surface text sits on too (full-screen Drift and landing, outline buttons),
+  // not just a frame. Whatever was picked, keep it readable against the ink and the muted ink.
+  const roomSafe = ensureContrast(ensureContrast(room, ink, 4.5), mutedInk, 4.5)
+  // Accent shows up as text and dots on the board, so it needs to be visible there, and the
+  // ink for badges drawn on it has to be readable on the accent itself.
+  const glow = ensureContrast(accent, board, 3.5)
+  const glowInk = ensureContrast(contrast(ink, glow) >= contrast(board, glow) ? ink : board, glow, 4.5)
+
   const destructive = ensureContrast(parseHex(dark ? "#D26A5F" : "#8E2420")!, board, 4)
   const rise = ensureContrast(parseHex(dark ? "#A4BCD4" : "#4E6E8E")!, board, 3)
 
   const vars: Record<string, string> = {
-    "--background": css(room),
+    "--background": css(roomSafe),
     "--board": css(board),
     "--foreground": css(ink),
     "--card": css(card),
@@ -198,10 +206,11 @@ export function buildTheme(inputs: Inputs): Built {
     "--destructive": css(destructive),
     "--border": css(ink, 0.12),
     "--input": css(ink, 0.16),
-    "--ring": css(accent),
+    "--ring": css(glow),
     "--rise": css(rise),
     "--fall": css(destructive),
-    "--glow": css(accent),
+    "--glow": css(glow),
+    "--glow-foreground": css(glowInk),
     "--sidebar": css(board),
     "--sidebar-foreground": css(ink),
     "--sidebar-primary": css(ink),
@@ -209,7 +218,7 @@ export function buildTheme(inputs: Inputs): Built {
     "--sidebar-accent": css(accentSurface),
     "--sidebar-accent-foreground": css(ink),
     "--sidebar-border": css(ink, 0.1),
-    "--sidebar-ring": css(accent),
+    "--sidebar-ring": css(glow),
   }
   return { dark, vars }
 }

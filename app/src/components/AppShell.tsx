@@ -114,14 +114,14 @@ function UnreadDot() {
   )
 }
 
-function NavLinks({ onNavigate, className }: { onNavigate?: () => void; className?: string }) {
+function NavLinks({ onNavigate, className, vertical }: { onNavigate?: () => void; className?: string; vertical?: boolean }) {
   const { me, requireSignIn } = useSession()
   const navigate = useNavigate()
   return (
     <nav className={cn("flex items-center", className)}>
       {nav.map((item, i) => (
         <React.Fragment key={item.to}>
-          {i > 0 && <span className="hidden px-4 text-muted-foreground/40 md:inline">|</span>}
+          {i > 0 && !vertical && <span className="px-3 text-muted-foreground/40 2xl:px-4">|</span>}
           <NavLink
             to={item.to}
             end={item.to === "/"}
@@ -134,7 +134,7 @@ function NavLinks({ onNavigate, className }: { onNavigate?: () => void; classNam
             }}
             className={({ isActive }) =>
               cn(
-                "text-sm text-muted-foreground transition-colors hover:text-foreground",
+                "text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground",
                 isActive && "font-semibold text-foreground"
               )
             }
@@ -176,7 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ABSTRACTOR<span className="text-glow">.</span>
           </Link>
 
-          <NavLinks className="absolute left-1/2 hidden -translate-x-1/2 lg:flex" />
+          <NavLinks className="hidden min-w-0 flex-1 justify-center xl:flex" />
 
           <div className="ml-auto flex items-center gap-2">
             <MoodPicker />
@@ -234,7 +234,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="rounded-full lg:hidden" aria-label="Menu">
+                <Button variant="ghost" size="icon" className="rounded-full xl:hidden" aria-label="Menu">
                   <MenuIcon />
                 </Button>
               </SheetTrigger>
@@ -242,7 +242,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <SheetHeader>
                   <SheetTitle>ABSTRACTOR.</SheetTitle>
                 </SheetHeader>
-                <NavLinks className="flex-col items-start gap-5 px-4 [&_a]:text-lg" onNavigate={() => setMenuOpen(false)} />
+                <NavLinks vertical className="flex-col items-start gap-5 px-4 [&_a]:text-lg" onNavigate={() => setMenuOpen(false)} />
               </SheetContent>
             </Sheet>
           </div>
@@ -257,6 +257,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="flex items-center gap-4">
             <Link to="/install" className="hover:text-foreground">
               Add to your phone
+            </Link>
+            <Link to="/contact" className="hover:text-foreground">
+              Say hello
             </Link>
             <span>© {new Date().getFullYear()} Krish</span>
           </span>

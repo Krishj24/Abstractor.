@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom"
 import confetti from "canvas-confetti"
 import { toast } from "sonner"
 import { useAction, useMutation, useQuery } from "convex/react"
-import { CheckCircle2Icon, ExternalLinkIcon, ImageIcon, LoaderIcon } from "lucide-react"
+import { CheckCircle2Icon, ExternalLinkIcon, ImageIcon, LoaderIcon, SparklesIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -19,6 +19,7 @@ import { useSession } from "@/components/session"
 import { type ArtifactCardData, aspectFor, randomCover } from "@/lib/artifact-view"
 import { prepareCover, uploadBlob } from "@/lib/cover-image"
 import { run, toastError } from "@/lib/errors"
+import { suggestCategory } from "@/lib/suggest-category"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
 
@@ -91,6 +92,9 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   const [title, setTitle] = React.useState(editing?.title ?? "")
   const [pitch, setPitch] = React.useState(editing?.pitch ?? "")
   const [category, setCategory] = React.useState<Id<"categories"> | "">(editing?.category._id ?? "")
+  // Once the person picks a category themselves, we stop choosing for them.
+  const [categoryTouched, setCategoryTouched] = React.useState(!!editing)
+  const [autoPicked, setAutoPicked] = React.useState(false)
   const [check, setCheck] = React.useState<Check>(editing ? (editing.embeddable ? "embeds" : "blocked") : "idle")
   const [cover, setCover] = React.useState(() => editing?.cover ?? randomCover())
   // undefined = keep the current upload; an id = new upload.
@@ -144,6 +148,17 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   }
 
   const categoryDoc = categories?.find((c) => c._id === category)
+
+  // A guess from the title and pitch. Clear matches are pre-selected; weaker ones are only offered.
+  const suggestion = React.useMemo(
+    () => (categories ? suggestCategory(title, pitch, categories) : null),
+    [categories, title, pitch]
+  )
+  React.useEffect(() => {
+    if (categoryTouched || !suggestion || suggestion.confidence !== "sure") return
+    setCategory(suggestion.category._id as Id<"categories">)
+    setAutoPicked(true)
+  }, [suggestion, categoryTouched])
   const preview: ArtifactCardData = {
     _id: (editing?._id ?? "preview") as Id<"artifacts">,
     title: title || "Your artifact",
@@ -270,7 +285,14 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
 
           <Field>
             <FieldLabel>Category</FieldLabel>
-            <Select value={category} onValueChange={(v) => setCategory(v as Id<"categories">)}>
+            <Select
+              value={category}
+              onValueChange={(v) => {
+                setCategory(v as Id<"categories">)
+                setCategoryTouched(true)
+                setAutoPicked(false)
+              }}
+            >
               <SelectTrigger>
                 <SelectValue placeholder={categories === undefined ? "Loading…" : "Pick exactly one"} />
               </SelectTrigger>
@@ -282,10 +304,33 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
                 ))}
               </SelectContent>
             </Select>
+            {suggestion && suggestion.category._id !== category ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <SparklesIcon className="size-4 shrink-0 text-glow" />
+                <span>
+                  Sounds like <span className="font-medium text-foreground">{suggestion.category.name}</span>.
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() => {
+                    setCategory(suggestion.category._id as Id<"categories">)
+                    setCategoryTouched(true)
+                    setAutoPicked(false)
+                  }}
+                >
+                  Use it
+                </Button>
+              </div>
+            ) : null}
             <FieldDescription>
               {categories?.length === 0
                 ? "No categories yet — the owner hasn't set them up."
-                : "One category per artifact — it's what decides which board it climbs."}
+                : autoPicked
+                  ? "Picked from your title and pitch. Change it if it's off — it decides which board your artifact climbs."
+                  : "One category per artifact — it's what decides which board it climbs. Nothing fits? “Something else” is there for that."}
             </FieldDescription>
           </Field>
 

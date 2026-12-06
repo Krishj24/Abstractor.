@@ -39,6 +39,7 @@ export default defineSchema({
     .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_handle", ["handle"])
     .index("by_status", ["status"])
+    .index("by_role", ["role"])
     .searchIndex("search_name", {
       searchField: "name",
       filterFields: ["status"],
