@@ -1,0 +1,70 @@
+name: Safety checks
+
+# Runs on every pull request and on every push to master.
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+# The checks only read the code, so the token gets read-only access.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  checks:
+    name: Lint, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      # `npm run build` runs `tsc -b` (the typecheck) and then the Vite build.
+      - run: npm run build
+        env:
+          # Placeholders so the bundle builds. No real keys are used or needed.
+          VITE_CONVEX_URL: https://example.convex.cloud
+          VITE_WORKOS_CLIENT_ID: client_placeholder
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Fails on high-severity issues in production dependencies. Currently 3 `ws`
+      # advisories (via convex) are known and unfixed, so this is report-only for now.
+      # Delete `continue-on-error` once `convex` is upgraded and the audit is clean.
+      - run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan the whole history, not just the latest commit
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
