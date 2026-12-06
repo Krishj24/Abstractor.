@@ -16,11 +16,14 @@ import { getActiveMember } from "./lib/auth"
 import { deviceIdArg, getVisitor } from "./lib/visitor"
 import { readTaste } from "./taste"
 
-// Member-only reads for the home feed and Drift (empty for anyone signed out or banned).
+// Public reads for the home feed (a first page for signed-out visitors, then a sign-in wall) and
+// rooms. Drift is members-only.
 // Live artifacts only. No ranking here.
 // Clients fetch the feed/Drift once per seed (not as a live subscription) so the grid
 // doesn't reorder itself under the visitor whenever someone else opens something.
 
+/** Cards a signed-out visitor sees before the sign-in wall. */
+const PUBLIC_FEED = 12
 const FEED_PAGE = 60
 const FEED_MAX = 240
 const DRIFT_MAX = 40
@@ -64,15 +67,16 @@ export const feed = query({
     newcomer: v.boolean(),
     items: v.array(v.object({ artifact: artifactCard, slot })),
     hasMore: v.boolean(),
+    /** Signed-out visitors get a first page; this says there is more behind signing in. */
+    walled: v.boolean(),
   }),
   handler: async (ctx, { deviceId, categorySlug, seed, limit }) => {
-    if (!(await getActiveMember(ctx)))
-      return { newcomer: true, items: [], hasMore: false }
-    const n = clampLimit(limit, FEED_PAGE, FEED_MAX)
+    const member = (await getActiveMember(ctx)) !== null
+    const n = member ? clampLimit(limit, FEED_PAGE, FEED_MAX) : PUBLIC_FEED
     let categoryId: Id<"categories"> | undefined
     if (categorySlug) {
       const cat = await categoryBySlug(ctx, categorySlug)
-      if (!cat) return { newcomer: true, items: [], hasMore: false }
+      if (!cat) return { newcomer: true, items: [], hasMore: false, walled: false }
       categoryId = cat._id
     }
     const taste = await tasteFor(ctx, deviceId)
@@ -92,6 +96,7 @@ export const feed = query({
     }
 
     const page = ordered.slice(0, n)
+    const walled = !member && ordered.length > n
     const cards = await toCards(
       ctx,
       page.map((p) => p.artifact)
@@ -103,7 +108,8 @@ export const feed = query({
         artifact,
         slot: slotOf.get(artifact._id) ?? "even",
       })),
-      hasMore: ordered.length > n,
+      hasMore: member && ordered.length > n,
+      walled,
     }
   },
 })
@@ -131,6 +137,7 @@ export const drift = query({
   },
   returns: v.array(v.object({ artifact: artifactCard, distance })),
   handler: async (ctx, { deviceId, from, categorySlug, seed }) => {
+    // Drift is a members' way of wandering.
     if (!(await getActiveMember(ctx))) return []
     let categoryId: Id<"categories"> | undefined
     if (categorySlug) {
@@ -217,7 +224,6 @@ export const rooms = query({
     })
   ),
   handler: async (ctx) => {
-    if (!(await getActiveMember(ctx))) return []
     const cats = await ctx.db.query("categories").withIndex("by_sortOrder").take(200)
     return await Promise.all(
       cats.map(async (c) => {
@@ -244,7 +250,6 @@ export const recent = query({
   args: {},
   returns: v.array(artifactCard),
   handler: async (ctx) => {
-    if (!(await getActiveMember(ctx))) return []
     const rows = await ctx.db
       .query("artifacts")
       .withIndex("by_status_and_postedAt", (q) => q.eq("status", "live"))

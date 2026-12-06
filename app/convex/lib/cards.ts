@@ -1,15 +1,20 @@
 import { v } from "convex/values"
 import type { Doc } from "../_generated/dataModel"
 import type { QueryCtx } from "../_generated/server"
+import { getActiveMember } from "./auth"
 import { cover, folderColor } from "./validators"
 
 // The one public read shape for an artifact (gallery cards, artifact page, feed, Drift, search).
+// Anyone can see a card, but the live link is for members: for a signed-out visitor `url` is ""
+// and `locked` is true, so the way in is behind an account and nothing leaks through the API.
 
 export const artifactCard = v.object({
   _id: v.id("artifacts"),
   title: v.string(),
   pitch: v.string(),
   url: v.string(),
+  /** True when `url` was withheld because the viewer isn't signed in. */
+  locked: v.boolean(),
   cover,
   coverUrl: v.union(v.string(), v.null()),
   /** Small copy of the cover for tiny tiles; null when there isn't one (use coverUrl). */
@@ -35,8 +40,9 @@ export const artifactCard = v.object({
 })
 
 /** The public card shape, or null if its creator/category is gone or it's deleted. */
-export async function toCard(ctx: QueryCtx, a: Doc<"artifacts">) {
+export async function toCard(ctx: QueryCtx, a: Doc<"artifacts">, canOpen?: boolean) {
   if (a.status === "deleted") return null
+  const open = canOpen ?? (await getActiveMember(ctx)) !== null
   const [category, creator, coverUrl, thumbUrl] = await Promise.all([
     ctx.db.get(a.categoryId),
     ctx.db.get(a.creatorId),
@@ -48,7 +54,8 @@ export async function toCard(ctx: QueryCtx, a: Doc<"artifacts">) {
     _id: a._id,
     title: a.title,
     pitch: a.pitch,
-    url: a.url,
+    url: open ? a.url : "",
+    locked: !open,
     cover: a.cover,
     coverUrl,
     thumbUrl,
@@ -75,6 +82,7 @@ export async function toCard(ctx: QueryCtx, a: Doc<"artifacts">) {
 
 /** Cards for a list of artifacts, in order, dropping any that can't be shown. */
 export async function toCards(ctx: QueryCtx, rows: Doc<"artifacts">[]) {
-  const cards = await Promise.all(rows.map((a) => toCard(ctx, a)))
+  const open = (await getActiveMember(ctx)) !== null
+  const cards = await Promise.all(rows.map((a) => toCard(ctx, a, open)))
   return cards.filter((c) => c !== null)
 }

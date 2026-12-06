@@ -32,6 +32,8 @@ import { isMemberKey, utcDay } from "./lib/visitor"
 export const TOP_N = 100
 /** A board with fewer scoring entries than this shows its "too quiet" state. */
 export const QUIET_MIN = 3
+/** Rows of a chart a signed-out visitor sees. */
+export const PUBLIC_ROWS = 10
 /** Snapshot days kept for movement. */
 const KEEP_DAYS = 35
 const WINDOW_DAYS = 30
@@ -89,23 +91,23 @@ function snapshot(
 
 const entryId = (r: Doc<"boardSnapshots">) => r.artifactId ?? r.creatorId ?? ""
 
-/** Members: one board, overall or for one category, with movement and a "too quiet" flag. */
+/** Public: one board, overall or for one category, with movement and a "too quiet" flag. */
 export const get = query({
   args: { board: boardValidator, categorySlug: v.optional(v.string()) },
-  returns: v.object({ quiet: v.boolean(), rows: v.array(boardRow) }),
+  returns: v.object({ quiet: v.boolean(), rows: v.array(boardRow), more: v.boolean() }),
   handler: async (ctx, { board, categorySlug }) => {
-    if (!(await getActiveMember(ctx))) return { quiet: true, rows: [] }
+    const member = (await getActiveMember(ctx)) !== null
     let categoryId: Id<"categories"> | null = null
     if (categorySlug) {
       const c = await ctx.db
         .query("categories")
         .withIndex("by_slug", (q) => q.eq("slug", categorySlug))
         .unique()
-      if (!c) return { quiet: true, rows: [] }
+      if (!c) return { quiet: true, rows: [], more: false }
       categoryId = c._id
     }
     const { day, prevDay } = await latestRuns(ctx)
-    if (!day) return { quiet: true, rows: [] }
+    if (!day) return { quiet: true, rows: [], more: false }
     const [now, before] = await Promise.all([
       snapshot(ctx, board, categoryId, day),
       prevDay ? snapshot(ctx, board, categoryId, prevDay) : Promise.resolve([]),
@@ -123,7 +125,7 @@ export const get = query({
         // Deleted / hidden since the last run: drop it now rather than wait an hour.
         const a = await ctx.db.get(r.artifactId)
         if (!a || a.status !== "live") continue
-        const card = await toCard(ctx, a)
+        const card = await toCard(ctx, a, member)
         if (!card) continue
         rows.push({ ...base, artifact: card })
       } else if (r.creatorId) {
@@ -143,14 +145,17 @@ export const get = query({
       }
     }
     const ranked = rows.map((r, i) => ({ ...r, rank: i + 1 }))
+    // The top of every chart is public (that's the shareable part); the full chart is for members.
+    const shown = member ? ranked : ranked.slice(0, PUBLIC_ROWS)
     return {
       quiet: ranked.filter((r) => r.score > 0).length < QUIET_MIN,
-      rows: ranked,
+      rows: shown,
+      more: shown.length < ranked.length,
     }
   },
 })
 
-/** Members: a creator's Creators-board rank overall and in their strongest category. */
+/** Public: a creator's Creators-board rank overall and in their strongest category. */
 export const creatorRank = query({
   args: { handle: v.string() },
   returns: v.object({
@@ -162,7 +167,6 @@ export const creatorRank = query({
   }),
   handler: async (ctx, { handle }) => {
     const none = { overall: null, best: null }
-    if (!(await getActiveMember(ctx))) return none
     const p = await ctx.db
       .query("profiles")
       .withIndex("by_handle", (q) => q.eq("handle", handle))
@@ -194,7 +198,7 @@ export const creatorRank = query({
 /** Distinct visitors counted per stats call (keeps the read bounded). */
 const STATS_MAX_VISITS = 4000
 
-/** Members: an artifact's stats strip — distinct visitors and returners in 7 days, weekly rank. */
+/** Public: an artifact's stats strip — distinct visitors and returners in 7 days, weekly rank. */
 export const artifactStats = query({
   args: { artifactId: v.id("artifacts") },
   returns: v.union(
@@ -210,7 +214,7 @@ export const artifactStats = query({
     const a = await ctx.db.get(artifactId)
     if (!a) return null
     const viewer = await getActiveMember(ctx)
-    if (!viewer || !canSee(a, viewer)) return null
+    if (!canSee(a, viewer)) return null
 
     const since = daysBefore(utcDay(Date.now()), WEEK - 1)
     const visits = await ctx.db

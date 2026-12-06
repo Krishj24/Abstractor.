@@ -2,6 +2,7 @@ import * as React from "react"
 import { Link } from "react-router-dom"
 import { TrophyIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { SignInWall } from "@/components/SignInWall"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -230,6 +231,11 @@ export default function Leaderboards() {
         </div>
       )}
       </SwapFade>
+      {result?.more && (
+        <SignInWall title="Join to see the full chart.">
+          The top {TOP_N} is public. Members see every rank, and can review and save what's on it.
+        </SignInWall>
+      )}
     </div>
   )
 }

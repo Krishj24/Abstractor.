@@ -4,15 +4,17 @@ import { Button } from "@/components/ui/button"
 import { Headline } from "@/components/gallery-bits"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
-import Landing from "@/screens/Landing"
 
-// The gallery is members-only. Wrap any screen that shows gallery content in this: it
-// renders the screen only for a signed-in, active member. Signed-out visitors get the sneak-peek
-// front page right where they are (so a shared /a/:id link works once they log in: sign-in sends
-// them back to the same path). This is the UI half; the Convex reads enforce the same rule
-// on the server (convex/lib/auth.ts › getActiveMember), so skipping the UI gets nothing.
+// The gallery itself (feed, Drift, artifact pages, profiles, boards) is public. Wrap a screen in
+// this when it needs an account: posting, folders, settings, admin. It renders the screen only
+// for a signed-in, active member; signed-out visitors get a short sign-in prompt in its place
+// (sign-in sends them back to the same path). This is the UI half; every Convex write checks
+// the same thing server-side (convex/lib/auth.ts › requireMember), so skipping the UI gets nothing.
 
-function GateFrame({ children }: { children: React.ReactNode }) {
+function GateFrame({ children, inline }: { children: React.ReactNode; inline?: boolean }) {
+  // Inline: inside the app frame (which already has the top bar). Otherwise a full page of its own.
+  if (inline)
+    return <div className="flex min-h-[60svh] flex-col items-center justify-center px-6 py-16 text-center">{children}</div>
   return (
     <div className="relative flex h-svh min-h-[560px] flex-col items-center justify-center bg-background px-6 text-center">
       <header className="absolute inset-x-0 top-0 flex items-center justify-between px-6 py-5 md:px-10">
@@ -26,8 +28,18 @@ function GateFrame({ children }: { children: React.ReactNode }) {
   )
 }
 
-export function RequireMember({ children }: { children: React.ReactNode }) {
-  const { isLoading, viewer, signOut } = useSession()
+/** `inline` when it sits inside the app frame (the shell already supplies the top bar). */
+export function RequireMember({
+  children,
+  inline,
+  reason = "Posting, saving and reviewing need an account. Browsing never does.",
+}: {
+  children: React.ReactNode
+  inline?: boolean
+  /** What to tell a signed-out visitor about why this page needs an account. */
+  reason?: string
+}) {
+  const { isLoading, viewer, signIn, signUp, signOut } = useSession()
 
   if (isLoading)
     return (
@@ -39,14 +51,27 @@ export function RequireMember({ children }: { children: React.ReactNode }) {
       </div>
     )
 
-  // Signed out (never signed in, signed out just now, or the session ran out): the same sneak-peek
-  // front page everyone starts on. Its log in / join buttons return to this path, so a shared
-  // /a/:id link still lands on the artifact once they're in.
-  if (!viewer) return <Landing />
+  if (!viewer)
+    return (
+      <GateFrame inline={inline}>
+        <Headline light="Log in" bold="to continue." className="md:text-7xl" />
+        <p className="mt-4 max-w-sm text-sm text-balance text-muted-foreground md:text-base">
+          {reason}
+        </p>
+        <div className="mt-8 flex items-center gap-3">
+          <Button className="rounded-full px-5" onClick={signUp}>
+            Join
+          </Button>
+          <Button variant="outline" className="rounded-full px-5" onClick={signIn}>
+            Log in
+          </Button>
+        </div>
+      </GateFrame>
+    )
 
   if (viewer.status === "banned")
     return (
-      <GateFrame>
+      <GateFrame inline={inline}>
         <Headline light="Account" bold="suspended." className="md:text-7xl" />
         <p className="mt-4 max-w-sm text-sm text-balance text-muted-foreground md:text-base">
           This account can't use the gallery right now.

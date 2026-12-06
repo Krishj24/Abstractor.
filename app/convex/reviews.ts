@@ -31,14 +31,14 @@ const reviewShape = v.object({
   }),
 })
 
-/** Members: an artifact's reviews, newest first (same visibility as the artifact). */
+/** Public: an artifact's reviews, newest first (same visibility as the artifact). */
 export const forArtifact = query({
   args: { artifactId: v.id("artifacts") },
   returns: v.array(reviewShape),
   handler: async (ctx, { artifactId }) => {
     const a = await ctx.db.get(artifactId)
     const viewer = await getActiveMember(ctx)
-    if (!a || !viewer || !canSee(a, viewer)) return []
+    if (!a || !canSee(a, viewer)) return []
     const rows = await ctx.db
       .query("reviews")
       .withIndex("by_artifactId_and_updatedAt", (q) => q.eq("artifactId", a._id))

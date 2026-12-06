@@ -149,6 +149,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
     title: title || "Your artifact",
     pitch,
     url,
+    locked: false,
     cover,
     coverUrl,
     thumbUrl: null,

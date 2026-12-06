@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { ShuffleIcon, SparklesIcon, WindIcon } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { SignInWall } from "@/components/SignInWall"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Label } from "@/components/ui/label"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
@@ -81,7 +82,7 @@ export default function Feed() {
       .catch((err) => {
         if (cancelled) return
         toastError(err)
-        setFeed({ key, newcomer: false, items: [], hasMore: false, failed: true })
+        setFeed({ key, newcomer: false, items: [], hasMore: false, walled: false, failed: true })
       })
     return () => {
       cancelled = true
@@ -313,6 +314,11 @@ export default function Feed() {
                   ))}
                 </Masonry>
                 {feed.hasMore && <div ref={sentinel} aria-hidden />}
+                {feed.walled && (
+                  <SignInWall title="That's the free look.">
+                    Join to keep wandering, open things live, save them into folders and get a feed that learns your taste.
+                  </SignInWall>
+                )}
               </>
             )}
           </section>

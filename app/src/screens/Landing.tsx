@@ -6,7 +6,6 @@ import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion,
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ArtifactCover } from "@/components/ArtifactCover"
-import { PeekDialog, type Peek } from "@/components/PeekDialog"
 import { Headline } from "@/components/gallery-bits"
 import { MoodPicker } from "@/components/MoodPicker"
 import { ThemeToggle } from "@/components/ThemeToggle"
@@ -14,6 +13,7 @@ import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
 import { shuffle } from "@/lib/gallery"
 import { api } from "../../convex/_generated/api"
+import type { Doc } from "../../convex/_generated/dataModel"
 
 // The signed-out front door: an arc of artifact covers slowly turning around the name.
 
@@ -21,15 +21,13 @@ const TILE_COUNT = 18
 /** How far a hovered tile rises, in screen pixels. */
 const LIFT = 28
 
-/** One tile on the ring: a member's artifact card, or a signed-out visitor's sneak peek. */
+/** One tile on the ring: a real artifact, linking to its page. */
 type Tile = {
-  /** Artifact id: where a member's click goes, and how tiles are de-duplicated. */
+  /** Artifact id: where a click goes, and how tiles are de-duplicated. */
   key: string
   title: string
-  cover: Peek["cover"]
+  cover: Doc<"artifacts">["cover"]
   coverUrl: string | null
-  /** Set for signed-out visitors: the teaser the preview card shows. */
-  peek?: Peek
 }
 
 /** Room colours for the empty frames shown while nobody has posted yet. */
@@ -128,56 +126,42 @@ function PullArrow({ onLaunch, depth }: { onLaunch: () => boolean; depth: Motion
 
 export default function Landing() {
   const navigate = useNavigate()
-  const { requireSignIn, signIn, signInTo, signUpTo, viewAs, isLoading } = useSession()
+  const { requireSignIn, signIn, viewAs, isLoading } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
   // How far the arrow is pulled (0..1). The backdrop zooms out and blurs with it.
   const depth = useMotionValue(0)
   const reduceMotion = useReducedMotion()
   const backdropScale = useTransform(depth, (d) => (reduceMotion ? 1 : 1 - d * (1 - DEPTH_SCALE)))
   const backdropBlur = useTransform(depth, (d) => (d < 0.01 ? "none" : `blur(${(d * DEPTH_BLUR).toFixed(2)}px)`))
-  const signedIn = viewAs !== "signed-out"
 
-  // The gallery is members-only: every way in asks signed-out visitors to log in first.
-  // Returns whether it actually went in (the pull-arrow springs back when it didn't).
+  // The gallery is open to everyone: signing in is only asked for when someone posts, saves,
+  // reviews or reports.
   const enter = (path: string) => {
-    if (!signedIn) {
-      requireSignIn("step inside")
-      return false
-    }
     navigate(path)
     return true
   }
 
   // Real covers: the newest posts plus each room's newest, de-duplicated. A small gallery
   // repeats round the ring so the arc stays full; an empty one shows no tiles at all.
-  // Members only: signed-out visitors see empty frames (the server returns nothing to them).
-  const recent = useQuery(api.feed.recent, signedIn ? {} : "skip")
-  const rooms = useQuery(api.feed.rooms, signedIn ? {} : "skip")
-  // Signed-out visitors get the sneak peek instead: this week's top artifacts as teasers (cover,
-  // title, pitch only). Clicking one opens a preview card; the live thing is for members.
-  const peeks = useQuery(api.peek.sneak, signedIn ? "skip" : {})
-  const [peeking, setPeeking] = React.useState<Peek | null>(null)
+  const recent = useQuery(api.feed.recent, {})
+  const rooms = useQuery(api.feed.rooms, {})
   const tiles = React.useMemo(() => {
     const seen = new Set<string>()
-    const pool: Tile[] = signedIn
-      ? [...(recent ?? []), ...(rooms ?? []).flatMap((r) => r.covers)].map((a) => ({
-          key: a._id,
-          title: a.title,
-          cover: a.cover,
-          // The ring's tiles are ~100px: the small copy loads in a fraction of the time.
-          coverUrl: a.thumbUrl ?? a.coverUrl,
-        }))
-      : (peeks ?? []).map((p) => ({ key: p._id, title: p.title, cover: p.cover, coverUrl: p.thumbUrl ?? p.coverUrl, peek: p }))
+    const pool: Tile[] = [...(recent ?? []), ...(rooms ?? []).flatMap((r) => r.covers)].map((a) => ({
+      key: a._id,
+      title: a.title,
+      cover: a.cover,
+      // The ring's tiles are ~100px: the small copy loads in a fraction of the time.
+      coverUrl: a.thumbUrl ?? a.coverUrl,
+    }))
     const unique = pool.filter((t) => (seen.has(t.key) ? false : (seen.add(t.key), true)))
     if (unique.length === 0) return []
     const order = shuffle(unique, 3)
     return Array.from({ length: TILE_COUNT }, (_, i) => order[i % order.length])
-  }, [signedIn, recent, rooms, peeks])
+  }, [recent, rooms])
 
   // Loaded, and still nothing posted: hang empty frames on the ring instead of leaving it bare.
-  const bare = signedIn
-    ? recent !== undefined && rooms !== undefined && tiles.length === 0
-    : peeks !== undefined && tiles.length === 0
+  const bare = recent !== undefined && rooms !== undefined && tiles.length === 0
   const frames = bare
 
   // Each tile sits at its own angle on a ring that is itself turning, so "up" inside a
@@ -242,12 +226,8 @@ export default function Landing() {
             <button
               key={i}
               type="button"
-              aria-label={signedIn ? "Post the first artifact" : "Log in to step inside"}
-              onClick={() =>
-                signedIn
-                  ? requireSignIn("post an artifact", () => navigate("/submit"))
-                  : requireSignIn("step inside")
-              }
+              aria-label="Post the first artifact"
+              onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}
               className="group/ghost absolute top-1/2 left-1/2 -mt-[1.625rem] -ml-[1.625rem] block size-[3.25rem] cursor-pointer outline-none max-md:odd:hidden md:-mt-12 md:-ml-12 md:size-24"
               style={{ transform: `rotate(${(360 / TILE_COUNT) * i}deg) translateY(calc(var(--ring-r) * -1))` }}
             >
@@ -295,11 +275,7 @@ export default function Landing() {
               </div>
             </>
           )
-          return a.peek ? (
-            <button key={i} type="button" onClick={() => setPeeking(a.peek!)} {...props}>
-              {inner}
-            </button>
-          ) : (
+          return (
             <Link key={i} to={`/a/${a.key}`} {...props}>
               {inner}
             </Link>
@@ -320,15 +296,6 @@ export default function Landing() {
           {isLoading ? (
             // Still finding out whether there's a saved login: don't claim they're signed out.
             <>{" "}</>
-          ) : !signedIn ? (
-            tiles.length === 0 ? (
-              <>Log in to step inside.</>
-            ) : (
-              <>
-                <span className="md:hidden">Tap any tile to try it out.</span>
-                <span className="hidden md:inline">Click any tile to try it out.</span>
-              </>
-            )
           ) : bare ? (
             <>The walls are bare. <span className="md:hidden">Tap</span>
             <span className="hidden md:inline">Click</span> a frame to hang the first one.</>
@@ -362,7 +329,6 @@ export default function Landing() {
       {/* big round arrow: pull it back like a slingshot and let go to fly into the gallery */}
       <PullArrow depth={depth} onLaunch={() => enter("/feed")} />
 
-      <PeekDialog peek={peeking} onClose={() => setPeeking(null)} onSignIn={signInTo} onSignUp={signUpTo} />
 
       <Tooltip>
         <TooltipTrigger asChild>

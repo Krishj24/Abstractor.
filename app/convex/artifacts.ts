@@ -16,8 +16,7 @@ export { artifactCard, toCard }
 import { cover } from "./lib/validators"
 
 // Artifacts: one public read shape (`artifactCard`), visibility rules, and the creator's writes.
-// Visibility: live → any signed-in member; hidden → its creator and the owner; deleted → nobody.
-// Signed-out visitors (and banned members) get nothing.
+// Visibility: live → anyone, signed in or not; hidden → its creator and the owner; deleted → nobody.
 
 export const TITLE_MAX = 40
 export const PITCH_MAX = 140
@@ -34,7 +33,7 @@ export function canSee(a: Doc<"artifacts">, viewer: Doc<"profiles"> | null) {
   return false
 }
 
-/** Members: one artifact (respecting visibility) plus what the viewer may do with it. */
+/** Public: one artifact (respecting visibility) plus what the viewer may do with it. */
 export const get = query({
   args: { id: v.string() },
   returns: v.union(
@@ -52,11 +51,10 @@ export const get = query({
     const a = await ctx.db.get(artifactId)
     if (!a) return null
     const viewer = await getActiveMember(ctx)
-    if (!viewer || !canSee(a, viewer)) return null
+    if (!canSee(a, viewer)) return null
     const card = await toCard(ctx, a)
     if (!card) return null
-    const active = viewer?.status === "active"
-    const isCreator = active && viewer?._id === a.creatorId
+    const isCreator = viewer !== null && viewer._id === a.creatorId
     return {
       artifact: card,
       canEdit: isCreator,
@@ -65,20 +63,19 @@ export const get = query({
   },
 })
 
-/** Members: a creator's artifacts, newest first. Hidden ones only for the creator and the owner. */
+/** Public: a creator's artifacts, newest first. Hidden ones only for the creator and the owner. */
 export const listByCreator = query({
   args: { handle: v.string() },
   returns: v.array(artifactCard),
   handler: async (ctx, { handle }) => {
     const viewer = await getActiveMember(ctx)
-    if (!viewer) return []
     const creator = await ctx.db
       .query("profiles")
       .withIndex("by_handle", (q) => q.eq("handle", handle))
       .unique()
     if (!creator) return []
     const statuses: ("live" | "hidden")[] =
-      viewer?._id === creator._id || isActiveOwner(viewer)
+      (viewer !== null && viewer._id === creator._id) || isActiveOwner(viewer)
         ? ["live", "hidden"]
         : ["live"]
     const rows = (

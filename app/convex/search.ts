@@ -1,7 +1,6 @@
 import { v } from "convex/values"
 import type { Doc } from "./_generated/dataModel"
 import { query } from "./_generated/server"
-import { getActiveMember } from "./lib/auth"
 import { artifactCard, toCards } from "./lib/cards"
 
 // Members: search artifact titles and creator names. Live artifacts and active creators only.
@@ -26,7 +25,6 @@ export const search = query({
     creators: v.array(creatorResult),
   }),
   handler: async (ctx, { q }) => {
-    if (!(await getActiveMember(ctx))) return { artifacts: [], creators: [] }
     const text = q.trim().slice(0, Q_MAX)
     if (!text) {
       // Nothing typed yet: a few of the newest things.

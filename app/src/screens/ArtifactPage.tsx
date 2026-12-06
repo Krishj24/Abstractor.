@@ -49,6 +49,7 @@ import { ArtifactCover } from "@/components/ArtifactCover"
 import { ArtifactCard, PersonAvatar, SectionHeading, Stars } from "@/components/gallery-bits"
 import { SaveButton } from "@/components/SaveButton"
 import { SendButton } from "@/components/SendButton"
+import { SignInWall } from "@/components/SignInWall"
 import { useSession } from "@/components/session"
 import { Skeleton } from "@/components/ui/skeleton"
 import { relativeDate } from "@/lib/gallery"
@@ -144,6 +145,19 @@ function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
       </div>
     </div>
   )
+
+  // Signed out: the server withholds the link, so the way in is an account.
+  if (a.locked)
+    return (
+      <div className="relative overflow-hidden rounded-3xl border bg-card shadow-2xl">
+        <ArtifactCover artifact={a} aspect="fill" className="aspect-[16/10] w-full opacity-40 blur-[2px]" />
+        <div className="absolute inset-0 flex items-center justify-center p-4">
+          <SignInWall title={`Join to use ${a.title} live`} className="border-solid bg-background/90 backdrop-blur">
+            Browsing is free. An account lets you open it, save it, and say what you think.
+          </SignInWall>
+        </div>
+      </div>
+    )
 
   return (
     <>

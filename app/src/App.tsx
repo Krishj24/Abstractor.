@@ -1,3 +1,4 @@
+import type * as React from "react"
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { AnimatePresence, MotionConfig } from "motion/react"
 import { Toaster } from "@/components/ui/sonner"
@@ -29,6 +30,10 @@ function ThemedToaster() {
   return <Toaster theme={isDark ? "dark" : "light"} position="bottom-center" />
 }
 
+function Members({ children }: { children: React.ReactNode }) {
+  return <RequireMember inline>{children}</RequireMember>
+}
+
 const FULL_SCREEN = ["/", "/welcome", "/drift", "/callback"]
 
 function AnimatedRoutes() {
@@ -45,21 +50,23 @@ function AnimatedRoutes() {
         <Route path="/" element={<ZoomThrough><Landing /></ZoomThrough>} />
         <Route path="/welcome" element={<Navigate to="/" replace />} />
         <Route path="/callback" element={<Callback />} />
-        {/* Everything past the front door is members-only. */}
-        <Route path="/drift" element={<RequireMember><PageFade><Drift /></PageFade></RequireMember>} />
-        <Route element={<RequireMember><ShellLayout /></RequireMember>}>
+        {/* The gallery is open to look at: cards, pitches, the top of the charts. Opening an
+            artifact live, Drift, the rest of the feed and posting/saving/reviewing need an account;
+            sign-in lands people back on the same page. */}
+        <Route path="/drift" element={<RequireMember reason="Drift is for members: it learns your taste as you go."><PageFade><Drift /></PageFade></RequireMember>} />
+        <Route element={<ShellLayout />}>
           <Route path="/feed" element={<Feed />} />
           <Route path="/a/:id" element={<ArtifactPage />} />
-          <Route path="/a/:id/edit" element={<Submit />} />
-          <Route path="/submit" element={<Submit />} />
           <Route path="/u/:handle" element={<Profile />} />
           <Route path="/boards" element={<Leaderboards />} />
-          <Route path="/folders" element={<Folders />} />
-          <Route path="/folders/:id" element={<FolderPage />} />
-          <Route path="/messages" element={<Messages />} />
-          <Route path="/messages/:handle" element={<Messages />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/admin" element={<Admin />} />
+          <Route path="/a/:id/edit" element={<Members><Submit /></Members>} />
+          <Route path="/submit" element={<Members><Submit /></Members>} />
+          <Route path="/folders" element={<Members><Folders /></Members>} />
+          <Route path="/folders/:id" element={<Members><FolderPage /></Members>} />
+          <Route path="/messages" element={<Members><Messages /></Members>} />
+          <Route path="/messages/:handle" element={<Members><Messages /></Members>} />
+          <Route path="/settings" element={<Members><Settings /></Members>} />
+          <Route path="/admin" element={<Members><Admin /></Members>} />
         <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

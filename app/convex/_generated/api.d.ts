@@ -26,7 +26,6 @@ import type * as lib_scoring from "../lib/scoring.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as lib_visitor from "../lib/visitor.js";
 import type * as messages from "../messages.js";
-import type * as peek from "../peek.js";
 import type * as profiles from "../profiles.js";
 import type * as reports from "../reports.js";
 import type * as reviews from "../reviews.js";
@@ -61,7 +60,6 @@ declare const fullApi: ApiFromModules<{
   "lib/validators": typeof lib_validators;
   "lib/visitor": typeof lib_visitor;
   messages: typeof messages;
-  peek: typeof peek;
   profiles: typeof profiles;
   reports: typeof reports;
   reviews: typeof reviews;
