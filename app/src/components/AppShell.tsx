@@ -41,6 +41,7 @@ const nav = [
   { to: "/boards", label: "Charts" },
   { to: "/folders", label: "My folders", needsAccount: true },
   { to: "/messages", label: "Messages", needsAccount: true },
+  { to: "/contact", label: "Contact" },
 ]
 
 function Search({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -121,7 +122,7 @@ function NavLinks({ onNavigate, className, vertical }: { onNavigate?: () => void
     <nav className={cn("flex items-center", className)}>
       {nav.map((item, i) => (
         <React.Fragment key={item.to}>
-          {i > 0 && !vertical && <span className="px-3 text-muted-foreground/40 2xl:px-4">|</span>}
+          {i > 0 && !vertical && <span className="px-2.5 text-muted-foreground/40 2xl:px-4">|</span>}
           <NavLink
             to={item.to}
             end={item.to === "/"}
@@ -259,7 +260,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Add to your phone
             </Link>
             <Link to="/contact" className="hover:text-foreground">
-              Say hello
+              Contact
             </Link>
             <span>© {new Date().getFullYear()} Krish</span>
           </span>
