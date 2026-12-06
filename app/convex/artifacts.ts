@@ -3,6 +3,7 @@ import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import {
   action,
+  env,
   internalAction,
   internalMutation,
   mutation,
@@ -20,7 +21,18 @@ import { cover } from "./lib/validators"
 
 export const TITLE_MAX = 40
 export const PITCH_MAX = 140
+export const TRY_NOTE_MAX = 200
 const URL_MAX = 2048
+
+const launchMode = v.union(v.literal("embed"), v.literal("tab"))
+
+/** Optional "try this first" text: blank means none. */
+function cleanTryNote(raw: string | undefined) {
+  const s = raw?.trim() ?? ""
+  if (s.length > TRY_NOTE_MAX)
+    fail("INVALID", `Keep the note to ${TRY_NOTE_MAX} characters or fewer.`)
+  return s || undefined
+}
 const COVER_MAX_BYTES = 5 * 1024 * 1024
 
 export const isActiveOwner = (p: Doc<"profiles"> | null) =>
@@ -173,6 +185,8 @@ export const create = mutation({
     cover,
     coverStorageId: v.optional(v.id("_storage")),
     thumbStorageId: v.optional(v.id("_storage")),
+    launchMode: v.optional(launchMode),
+    tryNote: v.optional(v.string()),
   },
   returns: v.id("artifacts"),
   handler: async (ctx, args) => {
@@ -198,6 +212,8 @@ export const create = mutation({
       cover: args.cover,
       // "Open ↗" until the check says it can be framed: always works, never a blank frame.
       embeddable: false,
+      launchMode: args.launchMode,
+      tryNote: cleanTryNote(args.tryNote),
       status: "live",
       autoHidden: false,
       postedAt: now,
@@ -226,6 +242,8 @@ export const update = mutation({
     coverStorageId: v.optional(v.union(v.id("_storage"), v.null())),
     /** Goes with `coverStorageId`: only read when the cover changes. */
     thumbStorageId: v.optional(v.id("_storage")),
+    launchMode: v.optional(launchMode),
+    tryNote: v.optional(v.string()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -244,6 +262,8 @@ export const update = mutation({
       pitch,
       categoryId: args.categoryId,
       cover: args.cover,
+      launchMode: args.launchMode,
+      tryNote: cleanTryNote(args.tryNote),
       updatedAt: Date.now(),
     }
     if (
@@ -261,7 +281,10 @@ export const update = mutation({
         : undefined
     }
     const urlChanged = url !== a.url
-    if (urlChanged) patch.embeddable = false
+    if (urlChanged) {
+      patch.embeddable = false
+      patch.blockReason = undefined
+    }
     await ctx.db.patch(a._id, patch)
     if (urlChanged)
       await ctx.scheduler.runAfter(0, internal.artifacts.checkEmbeddable, {
@@ -321,8 +344,37 @@ export const deleteReviews = internalMutation({
 
 // ─── Embeddability ─────────────────────────────────────────────────────────
 
-/** Could a page on another origin frame a response with these headers? */
-function framingAllowed(headers: Headers): boolean {
+export type BlockReason = "xfo" | "csp" | "unreachable"
+export type SiteHost = "vercel" | "netlify" | "cloudflare" | "github" | "other"
+export type Probe = {
+  embeddable: boolean
+  /** Why not, when `embeddable` is false. */
+  reason: BlockReason | null
+  /** Where the site seems to be hosted (from its response headers), for the fix guide. */
+  host: SiteHost
+}
+
+/** Abstractor's own origin: a site that names it in `frame-ancestors` has opted in. */
+const ownOrigin = () =>
+  new URL(env.SITE_URL ?? "https://abstractor.vercel.app").origin.toLowerCase()
+
+/** Does one `frame-ancestors` source list let Abstractor frame the page? */
+function ancestorsAllow(sources: string[], origin: string) {
+  const host = new URL(origin).host
+  return sources.some(
+    (s) =>
+      s === "*" ||
+      s === "https:" ||
+      s === origin ||
+      s === host ||
+      // https://*.example.com or *.example.com
+      (s.includes("*.") && host.endsWith(s.slice(s.indexOf("*.") + 1)))
+  )
+}
+
+/** Could Abstractor frame a response with these headers? If not, which header says no. */
+function framingVerdict(headers: Headers): { ok: true } | { ok: false; reason: BlockReason } {
+  const origin = ownOrigin()
   // CSP frame-ancestors wins over X-Frame-Options when present (as in browsers).
   const csp = headers.get("content-security-policy")
   if (csp) {
@@ -332,16 +384,27 @@ function framingAllowed(headers: Headers): boolean {
       .map((d) => d.trim().toLowerCase().split(/\s+/))
       .filter((d) => d[0] === "frame-ancestors")
     if (ancestors.length > 0)
-      return ancestors.every((d) =>
-        d.slice(1).some((src) => src === "*" || src === "https:")
-      )
+      return ancestors.every((d) => ancestorsAllow(d.slice(1), origin))
+        ? { ok: true }
+        : { ok: false, reason: "csp" }
   }
   const xfo = headers.get("x-frame-options")?.toLowerCase() ?? ""
-  return !(xfo.includes("deny") || xfo.includes("sameorigin"))
+  return xfo.includes("deny") || xfo.includes("sameorigin")
+    ? { ok: false, reason: "xfo" }
+    : { ok: true }
 }
 
-/** true/false from the site's headers; null if the site couldn't be reached. */
-async function probeEmbeddable(url: string): Promise<boolean | null> {
+function hostOf(headers: Headers): SiteHost {
+  const server = headers.get("server")?.toLowerCase() ?? ""
+  if (headers.has("x-vercel-id") || server.includes("vercel")) return "vercel"
+  if (headers.has("x-nf-request-id") || server.includes("netlify")) return "netlify"
+  if (headers.has("x-github-request-id") || server.includes("github")) return "github"
+  if (headers.has("cf-ray") || server.includes("cloudflare")) return "cloudflare"
+  return "other"
+}
+
+/** What the site's headers say; `reason: "unreachable"` if it couldn't be reached. */
+async function probeEmbeddable(url: string): Promise<Probe> {
   for (const method of ["HEAD", "GET"] as const) {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), 5000)
@@ -355,26 +418,39 @@ async function probeEmbeddable(url: string): Promise<boolean | null> {
       void res.body?.cancel().catch(() => {})
       // Some servers refuse HEAD; fall back to GET for those.
       if (method === "HEAD" && !res.ok) continue
-      return framingAllowed(res.headers)
+      const verdict = framingVerdict(res.headers)
+      return {
+        embeddable: verdict.ok,
+        reason: verdict.ok ? null : verdict.reason,
+        host: hostOf(res.headers),
+      }
     } catch {
       // timeout / network error: try the next method
     } finally {
       clearTimeout(timer)
     }
   }
-  return null
+  return { embeddable: false, reason: "unreachable", host: "other" }
 }
+
+const blockReasonValidator = v.union(
+  v.literal("xfo"),
+  v.literal("csp"),
+  v.literal("unreachable"),
+  v.null()
+)
 
 /** Background: decide frame vs "Open ↗". Unreachable sites stay "Open ↗". */
 export const checkEmbeddable = internalAction({
   args: { id: v.id("artifacts"), url: v.string() },
   returns: v.null(),
   handler: async (ctx, { id, url }) => {
-    const ok = await probeEmbeddable(url)
+    const probe = await probeEmbeddable(url)
     await ctx.runMutation(internal.artifacts.setEmbeddable, {
       id,
       url,
-      embeddable: ok === true,
+      embeddable: probe.embeddable,
+      blockReason: probe.reason,
     })
     return null
   },
@@ -382,12 +458,43 @@ export const checkEmbeddable = internalAction({
 
 /** Only applies if the URL hasn't changed since the check started. */
 export const setEmbeddable = internalMutation({
-  args: { id: v.id("artifacts"), url: v.string(), embeddable: v.boolean() },
+  args: {
+    id: v.id("artifacts"),
+    url: v.string(),
+    embeddable: v.boolean(),
+    blockReason: blockReasonValidator,
+  },
   returns: v.null(),
-  handler: async (ctx, { id, url, embeddable }) => {
+  handler: async (ctx, { id, url, embeddable, blockReason }) => {
     const a = await ctx.db.get(id)
-    if (!a || a.url !== url || a.embeddable === embeddable) return null
-    await ctx.db.patch(id, { embeddable })
+    if (!a || a.url !== url) return null
+    await ctx.db.patch(id, {
+      embeddable,
+      blockReason: blockReason ?? undefined,
+      checkedAt: Date.now(),
+    })
+    return null
+  },
+})
+
+/** Wait this long between a creator's re-checks (each one makes the server fetch their site). */
+const RECHECK_COOLDOWN_MS = 15_000
+
+/** Creator: run the embed check again, e.g. after adding the headers from the fix guide. */
+export const recheck = mutation({
+  args: { id: v.id("artifacts") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const { viewer, a } = await requireArtifact(ctx, id)
+    if (a.creatorId !== viewer._id)
+      fail("FORBIDDEN", "Only its creator can re-check this artifact.")
+    if (a.checkedAt && Date.now() - a.checkedAt < RECHECK_COOLDOWN_MS)
+      fail("INVALID", "Give it a few seconds, then check again.")
+    await ctx.db.patch(a._id, { checkedAt: Date.now() })
+    await ctx.scheduler.runAfter(0, internal.artifacts.checkEmbeddable, {
+      id: a._id,
+      url: a.url,
+    })
     return null
   },
 })
@@ -395,7 +502,20 @@ export const setEmbeddable = internalMutation({
 /** Member: a preview of the check for the submit form. Saving runs the real one. */
 export const previewEmbeddable = action({
   args: { url: v.string() },
-  returns: v.union(v.boolean(), v.null()),
+  returns: v.union(
+    v.object({
+      embeddable: v.boolean(),
+      reason: blockReasonValidator,
+      host: v.union(
+        v.literal("vercel"),
+        v.literal("netlify"),
+        v.literal("cloudflare"),
+        v.literal("github"),
+        v.literal("other")
+      ),
+    }),
+    v.null()
+  ),
   handler: async (ctx, { url }) => {
     // Same gate as posting (signed in, provisioned, not banned): only members can make
     // the server fetch a URL.

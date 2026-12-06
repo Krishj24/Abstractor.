@@ -68,6 +68,34 @@ export const record = mutation({
 })
 
 /**
+ * Public: the visitor launched the artifact (used it in the frame, or clicked through to its
+ * own tab). Marks today's visit, once; it earns a small bonus on the boards, so sites that can
+ * only open in their own tab aren't ranked below ones that run inside Abstractor.
+ */
+export const markOpened = mutation({
+  args: { artifactId: v.id("artifacts"), deviceId: deviceIdArg },
+  returns: v.null(),
+  handler: async (ctx, { artifactId, deviceId }) => {
+    const visitor = await getVisitor(ctx, deviceId)
+    if (!visitor) return null
+    const visit = await ctx.db
+      .query("visits")
+      .withIndex("by_artifactId_and_visitorKey_and_day", (q) =>
+        q
+          .eq("artifactId", artifactId)
+          .eq("visitorKey", visitor.key)
+          .eq("day", utcDay(Date.now()))
+      )
+      .unique()
+    // No visit today means it wasn't counted (creator, banned, not live): nothing to mark.
+    if (!visit || visit.opened) return null
+    await ctx.db.patch(visit._id, { opened: true })
+    await bumpTaste(ctx, visitor.key, visit.categoryId, TASTE.open)
+    return null
+  },
+})
+
+/**
  * Public: add time spent to a visit (heartbeat, tab hidden, or leaving with `done`).
  * Only the visitor who owns the visit can add to it. Capped per day and by wall-clock time
  * since the visit started. Leaving within 10s on the day's first open counts as a bounce.

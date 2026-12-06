@@ -73,6 +73,16 @@ export default defineSchema({
     /** Generated cover art (also gives the uploaded image its aspect). */
     cover,
     embeddable: v.boolean(),
+    /** Why the last check said no: the site's headers forbid framing, or it couldn't be reached. */
+    blockReason: v.optional(
+      v.union(v.literal("xfo"), v.literal("csp"), v.literal("unreachable"))
+    ),
+    /** The creator's choice. "tab" opens it in its own tab even if it could be framed. */
+    launchMode: v.optional(v.union(v.literal("embed"), v.literal("tab"))),
+    /** "Try this first" / demo login, shown on the launch card. */
+    tryNote: v.optional(v.string()),
+    /** When the embed check last ran (rate-limits the creator's re-check). */
+    checkedAt: v.optional(v.number()),
     status: artifactStatus,
     /** Hidden by 5 distinct reporters (not by the owner). */
     autoHidden: v.boolean(),
@@ -109,6 +119,8 @@ export default defineSchema({
     timeSpentMs: v.number(),
     /** Seen this artifact on an earlier day. */
     returning: v.boolean(),
+    /** Actually launched it that day (used it in the frame, or clicked through to its own tab). */
+    opened: v.optional(v.boolean()),
   })
     .index("by_artifactId_and_visitorKey_and_day", [
       "artifactId",

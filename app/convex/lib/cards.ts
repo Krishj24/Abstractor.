@@ -20,6 +20,11 @@ export const artifactCard = v.object({
   /** Small copy of the cover for tiny tiles; null when there isn't one (use coverUrl). */
   thumbUrl: v.union(v.string(), v.null()),
   embeddable: v.boolean(),
+  blockReason: v.optional(
+    v.union(v.literal("xfo"), v.literal("csp"), v.literal("unreachable"))
+  ),
+  launchMode: v.optional(v.union(v.literal("embed"), v.literal("tab"))),
+  tryNote: v.optional(v.string()),
   status: v.union(v.literal("live"), v.literal("hidden")),
   postedAt: v.number(),
   reviewCount: v.number(),
@@ -60,6 +65,9 @@ export async function toCard(ctx: QueryCtx, a: Doc<"artifacts">, canOpen?: boole
     coverUrl,
     thumbUrl,
     embeddable: a.embeddable,
+    blockReason: a.blockReason,
+    launchMode: a.launchMode,
+    tryNote: a.tryNote,
     status: a.status,
     postedAt: a.postedAt,
     reviewCount: a.reviewCount,

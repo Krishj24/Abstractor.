@@ -282,6 +282,7 @@ export const visitsPage = internalQuery({
         artifactId: r.artifactId,
         visitorKey: r.visitorKey,
         returning: r.returning,
+        opened: r.opened === true,
       })),
       isDone: res.isDone,
       continueCursor: res.continueCursor,
@@ -476,7 +477,12 @@ export const recompute = internalAction({
       cursor = null
       for (;;) {
         const res: {
-          page: { artifactId: Id<"artifacts">; visitorKey: string; returning: boolean }[]
+          page: {
+            artifactId: Id<"artifacts">
+            visitorKey: string
+            returning: boolean
+            opened: boolean
+          }[]
           isDone: boolean
           continueCursor: string
         } = await ctx.runQuery(internal.boards.visitsPage, {
@@ -487,7 +493,7 @@ export const recompute = internalAction({
           const m = meta.get(r.artifactId)
           // Member visits only: a device id is free to invent, so it can't earn rank.
           if (!m || !isMemberKey(r.visitorKey) || r.visitorKey === `p:${m.creatorId}`) continue
-          add(r.artifactId, ago, visitWeight(r.returning))
+          add(r.artifactId, ago, visitWeight(r.returning, r.opened))
         }
         if (res.isDone) break
         cursor = res.continueCursor

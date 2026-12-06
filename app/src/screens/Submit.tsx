@@ -10,10 +10,13 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { ArtifactCover } from "@/components/ArtifactCover"
+import { EmbedFix, type BlockReason, type SiteHost } from "@/components/EmbedFix"
 import { WallLabel } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
 import { type ArtifactCardData, aspectFor, randomCover } from "@/lib/artifact-view"
@@ -27,6 +30,7 @@ type Check = "idle" | "checking" | "embeds" | "blocked"
 
 const TITLE_MAX = 40
 const PITCH_MAX = 140
+const TRY_NOTE_MAX = 200
 /** What is stored (after shrinking), and the biggest original picked. */
 const COVER_MAX_BYTES = 5 * 1024 * 1024
 const PICK_MAX_BYTES = 25 * 1024 * 1024
@@ -95,6 +99,10 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   // Once the person picks a category themselves, we stop choosing for them.
   const [categoryTouched, setCategoryTouched] = React.useState(!!editing)
   const [check, setCheck] = React.useState<Check>(editing ? (editing.embeddable ? "embeds" : "blocked") : "idle")
+  const [blockReason, setBlockReason] = React.useState<BlockReason | null>(editing?.blockReason ?? null)
+  const [host, setHost] = React.useState<SiteHost | undefined>()
+  const [launchMode, setLaunchMode] = React.useState<"embed" | "tab">(editing?.launchMode ?? "embed")
+  const [tryNote, setTryNote] = React.useState(editing?.tryNote ?? "")
   const [cover, setCover] = React.useState(() => editing?.cover ?? randomCover())
   // undefined = keep the current upload; an id = new upload.
   const [coverStorageId, setCoverStorageId] = React.useState<Id<"_storage"> | undefined>()
@@ -106,14 +114,18 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   const fileRef = React.useRef<HTMLInputElement>(null)
   const checkedUrl = React.useRef(editing?.url ?? "")
 
-  const runCheck = async () => {
+  // `force`: check again even though this link was already checked (after fixing the headers).
+  const runCheck = async (force = false) => {
     const target = url.trim()
-    if (!target || target === checkedUrl.current) return
+    if (!target || (!force && target === checkedUrl.current)) return
     checkedUrl.current = target
     setCheck("checking")
     try {
-      const ok = await previewEmbeddable({ url: target })
-      if (checkedUrl.current === target) setCheck(ok ? "embeds" : "blocked")
+      const probe = await previewEmbeddable({ url: target })
+      if (checkedUrl.current !== target) return
+      setCheck(probe?.embeddable ? "embeds" : "blocked")
+      setBlockReason(probe?.reason ?? null)
+      setHost(probe?.host)
     } catch (err) {
       checkedUrl.current = ""
       setCheck("idle")
@@ -165,7 +177,10 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
     cover,
     coverUrl,
     thumbUrl: null,
-    embeddable: check === "embeds",
+    embeddable: check === "embeds" && launchMode === "embed",
+    blockReason: blockReason ?? undefined,
+    launchMode,
+    tryNote: tryNote.trim() || undefined,
     status: "live",
     postedAt: editing?.postedAt ?? openedAt,
     reviewCount: 0,
@@ -185,7 +200,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   const save = async () => {
     if (!category) return
     setSaving(true)
-    const fields = { url, title, pitch, categoryId: category, cover }
+    const fields = { url, title, pitch, categoryId: category, cover, launchMode, tryNote }
     const savedId = await run(async () => {
       if (editing) {
         await update({ id: editing._id, ...fields, ...(coverStorageId ? { coverStorageId, thumbStorageId } : {}) })
@@ -233,7 +248,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
                 onBlur={() => void runCheck()}
                 placeholder="https://your-thing.vercel.app"
               />
-              <Button variant="outline" onClick={() => void runCheck()} disabled={!url.trim()}>
+              <Button variant="outline" onClick={() => void runCheck(true)} disabled={!url.trim()}>
                 Check
               </Button>
             </div>
@@ -254,14 +269,58 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
             </Alert>
           )}
           {check === "blocked" && (
-            <Alert>
-              <ExternalLinkIcon />
-              <AlertTitle>This site blocks embedding.</AlertTitle>
-              <AlertDescription>
-                That's fine — its page will show a big "Open ↗" button instead of the live frame.
-              </AlertDescription>
-            </Alert>
+            <div className="space-y-3">
+              <Alert>
+                <ExternalLinkIcon />
+                <AlertTitle>For now, this one opens in its own tab.</AlertTitle>
+                <AlertDescription>
+                  That's fine — its page gets a launch card with an "Open ↗" button, and every open counts toward its rank. Or fix it below
+                  and it'll run live.
+                </AlertDescription>
+              </Alert>
+              <EmbedFix reason={blockReason} host={host} onRecheck={() => void runCheck(true)} />
+            </div>
           )}
+
+          <Field>
+            <FieldLabel>How should people open it?</FieldLabel>
+            <RadioGroup
+              value={check === "embeds" ? launchMode : "tab"}
+              onValueChange={(v) => setLaunchMode(v as "embed" | "tab")}
+              className="gap-3"
+            >
+              <div className="flex items-start gap-3">
+                <RadioGroupItem value="embed" id="mode-embed" disabled={check !== "embeds"} className="mt-0.5" />
+                <Label htmlFor="mode-embed" className="flex-col items-start gap-0.5 font-normal">
+                  <span className="font-medium">Run it inside Abstractor</span>
+                  <span className="text-muted-foreground">
+                    {check === "embeds" ? "People use it right on its page." : "Available once the site allows embedding."}
+                  </span>
+                </Label>
+              </div>
+              <div className="flex items-start gap-3">
+                <RadioGroupItem value="tab" id="mode-tab" disabled={check !== "embeds"} className="mt-0.5" />
+                <Label htmlFor="mode-tab" className="flex-col items-start gap-0.5 font-normal">
+                  <span className="font-medium">Open in its own tab</span>
+                  <span className="text-muted-foreground">
+                    Best for apps that need a login, the camera or microphone, or the whole screen.
+                  </span>
+                </Label>
+              </div>
+            </RadioGroup>
+          </Field>
+
+          <Field>
+            <FieldLabel htmlFor="try-note">Try this first (optional)</FieldLabel>
+            <Textarea
+              id="try-note"
+              value={tryNote}
+              maxLength={TRY_NOTE_MAX}
+              onChange={(e) => setTryNote(e.target.value)}
+              placeholder="Click “Demo” in the top-right — or sign in as demo@… / password"
+            />
+            <FieldDescription>Shown on the launch card. Use a throwaway demo login, never a real password.</FieldDescription>
+          </Field>
 
           <Field>
             <FieldLabel htmlFor="title">Title</FieldLabel>

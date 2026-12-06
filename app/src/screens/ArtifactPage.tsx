@@ -46,6 +46,7 @@ import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ArtifactCover } from "@/components/ArtifactCover"
+import { EmbedFix } from "@/components/EmbedFix"
 import { ArtifactCard, PersonAvatar, SectionHeading, Stars } from "@/components/gallery-bits"
 import { SaveButton } from "@/components/SaveButton"
 import { ShareButton } from "@/components/ShareButton"
@@ -56,6 +57,7 @@ import { useSession } from "@/components/session"
 import { Skeleton } from "@/components/ui/skeleton"
 import { relativeDate } from "@/lib/gallery"
 import { type ArtifactCardData, averageStars, MIN_REVIEWS_FOR_RATING } from "@/lib/artifact-view"
+import { getDeviceId } from "@/lib/device"
 import { run } from "@/lib/errors"
 import { useVisit } from "@/lib/visits"
 import { type ReportReason, reportReasons } from "@/lib/reports"
@@ -70,8 +72,22 @@ const SANDBOX =
 
 type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void }
 
-function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
+function LiveFrame({ artifact: a, isMine }: { artifact: ArtifactCardData; isMine: boolean }) {
   const [live, setLive] = React.useState(false)
+  const [rechecking, setRechecking] = React.useState(false)
+  // Runs inside Abstractor only if the site allows it AND its creator didn't pick "own tab".
+  const inline = a.embeddable && a.launchMode !== "tab"
+  const markOpened = useMutation(api.visits.markOpened)
+  const recheck = useMutation(api.artifacts.recheck)
+  // Launching counts the same whether it ran in the frame or in its own tab.
+  const opened = () => void run(() => markOpened({ artifactId: a._id, deviceId: getDeviceId() }))
+  const onRecheck = async () => {
+    setRechecking(true)
+    const ok = await run(() => recheck({ id: a._id }).then(() => true))
+    // The check runs in the background; the card updates itself when it lands.
+    if (ok) toast("Checking your site…", { description: "This page updates in a few seconds." })
+    window.setTimeout(() => setRechecking(false), 6000)
+  }
   // Native full screen (desktop, Android, iPad) is on the card itself, so the app keeps running.
   const [native, setNative] = React.useState(false)
   // iPhones can't full-screen a page element, so there we cover the screen instead.
@@ -98,6 +114,7 @@ function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
 
   const toggleFull = async () => {
     setLive(true)
+    opened()
     if (cover) return setCover(false)
     if (document.fullscreenElement) return void document.exitFullscreen().catch(() => {})
     const el = cardRef.current as FsElement | null
@@ -135,11 +152,11 @@ function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
       <span className="ml-3 truncate font-mono text-xs text-muted-foreground">{a.url}</span>
       <div className="ml-auto flex items-center gap-1">
         <Button variant="ghost" size="icon-sm" asChild>
-          <a href={a.url} target="_blank" rel="noreferrer" aria-label="Open in a new tab">
+          <a href={a.url} target="_blank" rel="noreferrer" aria-label="Open in a new tab" onClick={opened}>
             <ExternalLinkIcon />
           </a>
         </Button>
-        {a.embeddable && (
+        {inline && (
           <Button variant="ghost" size="icon-sm" aria-label={full ? "Exit full screen" : "Full screen"} onClick={() => void toggleFull()}>
             {full ? <MinimizeIcon /> : <MaximizeIcon />}
           </Button>
@@ -161,6 +178,7 @@ function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
       </div>
     )
 
+  const tabByChoice = a.embeddable && a.launchMode === "tab"
   return (
     <>
       <div
@@ -172,14 +190,21 @@ function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
       >
         {bar(native)}
 
-        {a.embeddable ? (
+        {inline ? (
           live && !cover ? (
             iframe(native ? "min-h-0 w-full flex-1" : FRAME_SIZE)
           ) : (
             <div className={cn("relative", native && "min-h-0 flex-1")}>
               <ArtifactCover artifact={a} aspect="fill" className={cn("w-full", native ? "h-full" : FRAME_SIZE)} />
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/30">
-                <Button size="lg" className="rounded-full px-6" onClick={() => setLive(true)}>
+                <Button
+                  size="lg"
+                  className="rounded-full px-6"
+                  onClick={() => {
+                    setLive(true)
+                    opened()
+                  }}
+                >
                   <PlayIcon /> Use it here
                 </Button>
                 <p className="font-mono text-xs text-foreground/80">Runs live in this frame</p>
@@ -188,20 +213,33 @@ function LiveFrame({ artifact: a }: { artifact: ArtifactCardData }) {
           )
         ) : (
           <div className="relative">
-            <ArtifactCover artifact={a} aspect="fill" className={cn("w-full opacity-60", FRAME_SIZE)} />
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/50 px-6 text-center">
+            <ArtifactCover artifact={a} aspect="fill" className={cn("w-full opacity-40 blur-[2px]", FRAME_SIZE)} />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-background/60 p-6 text-center">
               <p className="max-w-sm text-sm text-muted-foreground">
-                This site doesn't allow itself to be shown inside other pages, so it opens in its own tab.
+                {tabByChoice
+                  ? `${a.creator.name} runs this one in its own tab — it works best with the whole screen to itself.`
+                  : "This site doesn't allow itself to be shown inside other pages, so it opens in its own tab."}
               </p>
+              {a.tryNote && (
+                <div className="max-w-sm rounded-xl border bg-card/90 px-4 py-3 text-left text-sm shadow-sm">
+                  <p className="mb-1 font-mono text-[10px] tracking-widest text-muted-foreground uppercase">Try this first</p>
+                  <p className="break-words whitespace-pre-wrap">{a.tryNote}</p>
+                </div>
+              )}
               <Button size="lg" className="rounded-full px-6" asChild>
-                <a href={a.url} target="_blank" rel="noreferrer">
+                <a href={a.url} target="_blank" rel="noreferrer" onClick={opened}>
                   Open {a.title} <ExternalLinkIcon />
                 </a>
               </Button>
+              <p className="font-mono text-xs text-foreground/70">Opening counts toward its rank, same as using it here</p>
             </div>
           </div>
         )}
       </div>
+
+      {isMine && !a.embeddable && a.launchMode !== "tab" && (
+        <EmbedFix reason={a.blockReason} onRecheck={() => void onRecheck()} checking={rechecking} className="mt-4" />
+      )}
 
       {cover &&
         createPortal(
@@ -456,7 +494,7 @@ export default function ArtifactPage() {
             </Button>
           </div>
         </SectionHeading>
-        <LiveFrame artifact={a} />
+        <LiveFrame artifact={a} isMine={isMine} />
       </section>
 
       <section className="grid gap-10 md:grid-cols-[1fr_320px]">

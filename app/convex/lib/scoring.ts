@@ -3,7 +3,7 @@ import { utcDay } from "./visitor"
 // Scoring (spec.md › Scoring). Pure helpers; the board job in convex/boards.ts feeds them.
 //
 // An artifact's score in a window:
-//   first-time visitor-day × 1  +  returning visitor-day × 10
+//   first-time visitor-day × 1  +  returning visitor-day × 10  (+2 if they launched it that day)
 //   + each person's first save of it (not the creator's) × 10
 //   + each review last written in the window, by stars (5★ +20 … 1★ −20).
 // Visits are already one row per visitor per artifact per day, and creators' own visits are
@@ -12,14 +12,16 @@ import { utcDay } from "./visitor"
 export const WEIGHTS = {
   firstVisit: 1,
   returnVisit: 10,
+  /** Once per visitor-day, on top of the visit: they launched it, in the frame or in its own tab. */
+  open: 2,
   save: 10,
   /** By star count. A 5★ review is worth two return visits; 1★ takes the same away. */
   review: { 1: -20, 2: -10, 3: 0, 4: 10, 5: 20 } as Record<number, number>,
 } as const
 
 export const reviewWeight = (stars: number) => WEIGHTS.review[stars] ?? 0
-export const visitWeight = (returning: boolean) =>
-  returning ? WEIGHTS.returnVisit : WEIGHTS.firstVisit
+export const visitWeight = (returning: boolean, opened = false) =>
+  (returning ? WEIGHTS.returnVisit : WEIGHTS.firstVisit) + (opened ? WEIGHTS.open : 0)
 
 /** Rising growth %: (this week − last week) / max(last week, RISING_FLOOR). Only growing artifacts. */
 export const RISING_FLOOR = WEIGHTS.returnVisit
