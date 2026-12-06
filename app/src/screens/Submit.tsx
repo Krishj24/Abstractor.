@@ -91,10 +91,9 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
   const [url, setUrl] = React.useState(editing?.url ?? "")
   const [title, setTitle] = React.useState(editing?.title ?? "")
   const [pitch, setPitch] = React.useState(editing?.pitch ?? "")
-  const [category, setCategory] = React.useState<Id<"categories"> | "">(editing?.category._id ?? "")
+  const [pickedCategory, setPickedCategory] = React.useState<Id<"categories"> | "">(editing?.category._id ?? "")
   // Once the person picks a category themselves, we stop choosing for them.
   const [categoryTouched, setCategoryTouched] = React.useState(!!editing)
-  const [autoPicked, setAutoPicked] = React.useState(false)
   const [check, setCheck] = React.useState<Check>(editing ? (editing.embeddable ? "embeds" : "blocked") : "idle")
   const [cover, setCover] = React.useState(() => editing?.cover ?? randomCover())
   // undefined = keep the current upload; an id = new upload.
@@ -147,18 +146,16 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
     }
   }
 
-  const categoryDoc = categories?.find((c) => c._id === category)
 
   // A guess from the title and pitch. Clear matches are pre-selected; weaker ones are only offered.
   const suggestion = React.useMemo(
     () => (categories ? suggestCategory(title, pitch, categories) : null),
     [categories, title, pitch]
   )
-  React.useEffect(() => {
-    if (categoryTouched || !suggestion || suggestion.confidence !== "sure") return
-    setCategory(suggestion.category._id as Id<"categories">)
-    setAutoPicked(true)
-  }, [suggestion, categoryTouched])
+  // Worked out on the fly, not stored: a clear match stands in until the person chooses.
+  const autoPicked = !categoryTouched && suggestion?.confidence === "sure"
+  const category: Id<"categories"> | "" = autoPicked ? (suggestion.category._id as Id<"categories">) : pickedCategory
+  const categoryDoc = categories?.find((c) => c._id === category)
   const preview: ArtifactCardData = {
     _id: (editing?._id ?? "preview") as Id<"artifacts">,
     title: title || "Your artifact",
@@ -288,9 +285,8 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
             <Select
               value={category}
               onValueChange={(v) => {
-                setCategory(v as Id<"categories">)
+                setPickedCategory(v as Id<"categories">)
                 setCategoryTouched(true)
-                setAutoPicked(false)
               }}
             >
               <SelectTrigger>
@@ -316,9 +312,8 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
                   size="sm"
                   className="rounded-full"
                   onClick={() => {
-                    setCategory(suggestion.category._id as Id<"categories">)
+                    setPickedCategory(suggestion.category._id as Id<"categories">)
                     setCategoryTouched(true)
-                    setAutoPicked(false)
                   }}
                 >
                   Use it
