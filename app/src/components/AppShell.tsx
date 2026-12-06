@@ -1,6 +1,6 @@
 import * as React from "react"
 import { Link, NavLink, useNavigate } from "react-router-dom"
-import { LogOutIcon, MenuIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, UserIcon } from "lucide-react"
+import { CircleHelpIcon, LogOutIcon, MenuIcon, PlusIcon, SearchIcon, SettingsIcon, ShieldIcon, UserIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
+import { useGuide } from "@/lib/guide"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
@@ -152,6 +153,7 @@ function NavLinks({ onNavigate, className, vertical }: { onNavigate?: () => void
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { viewer, isOwner, signIn, signOut, requireSignIn } = useSession()
   const navigate = useNavigate()
+  const openGuide = useGuide()
   const [searchOpen, setSearchOpen] = React.useState(false)
   const [menuOpen, setMenuOpen] = React.useState(false)
   const person = viewer ?? undefined
@@ -172,20 +174,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-svh p-2 md:p-5">
       <div className="min-h-[calc(100svh-1rem)] rounded-[2rem] bg-board md:min-h-[calc(100svh-2.5rem)] md:rounded-[2.75rem]">
-        <header className="sticky top-2 z-30 flex items-center gap-4 rounded-t-[2rem] bg-board/85 px-5 py-5 backdrop-blur md:top-5 md:rounded-t-[2.75rem] md:px-12 md:py-7">
+        <header className="sticky top-2 z-30 flex items-center gap-1 rounded-t-[2rem] bg-board/85 px-3 py-5 sm:gap-4 sm:px-5 backdrop-blur md:top-5 md:rounded-t-[2.75rem] md:px-12 md:py-7">
           <Link to="/" className="text-lg font-bold tracking-tight">
             ABSTRACTOR<span className="text-glow">.</span>
           </Link>
 
           <NavLinks className="hidden min-w-0 flex-1 justify-center xl:flex" />
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center sm:gap-2">
             <MoodPicker />
-            <ThemeToggle />
+            <ThemeToggle className={cn("rounded-full", person && "max-sm:hidden")} />
             <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setSearchOpen(true)} aria-label="Search">
               <SearchIcon />
             </Button>
-            {person && <HeaderSocial />}
+            {person && <HeaderSocial className="gap-0 sm:gap-2" />}
             <Button className="hidden rounded-full px-5 md:inline-flex" onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}>
               <PlusIcon /> Post yours
             </Button>
@@ -210,6 +212,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => navigate("/settings")}>
                     <SettingsIcon /> Settings
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => openGuide()}>
+                    <CircleHelpIcon /> App guide
                   </DropdownMenuItem>
                   {isOwner && (
                     <DropdownMenuItem onSelect={() => navigate("/admin")}>
@@ -244,6 +249,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <SheetTitle>ABSTRACTOR.</SheetTitle>
                 </SheetHeader>
                 <NavLinks vertical className="flex-col items-start gap-5 px-4 [&_a]:text-lg" onNavigate={() => setMenuOpen(false)} />
+                <button
+                  type="button"
+                  className="flex items-center gap-2 px-4 text-lg text-muted-foreground hover:text-foreground"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    openGuide()
+                  }}
+                >
+                  <CircleHelpIcon className="size-4" /> App guide
+                </button>
+                {person && (
+                  <div className="flex items-center gap-2 px-4 text-lg text-muted-foreground sm:hidden">
+                    <ThemeToggle className="-ml-2 rounded-full" /> Lights
+                  </div>
+                )}
               </SheetContent>
             </Sheet>
           </div>
@@ -255,10 +275,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span>
             ABSTRACTOR<span className="text-glow">.</span>
           </span>
-          <span className="flex items-center gap-4">
-            <Link to="/install" className="hover:text-foreground">
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" className="hover:text-foreground" onClick={() => openGuide()}>
+              App guide
+            </button>
+            <button type="button" className="hover:text-foreground" onClick={() => openGuide("phone")}>
               Add to your phone
-            </Link>
+            </button>
             <Link to="/contact" className="hover:text-foreground">
               Contact
             </Link>

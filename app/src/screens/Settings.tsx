@@ -26,6 +26,7 @@ import { ChatBackupCard } from "@/components/ChatBackupCard"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { type Viewer, useSession } from "@/components/session"
 import { run } from "@/lib/errors"
+import { useGuide } from "@/lib/guide"
 import { useInstall } from "@/lib/install"
 
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024
@@ -317,6 +318,7 @@ function PasswordDialog() {
 /** Offer to install Abstractor as an app. Hidden when already installed or not installable here. */
 function InstallCard() {
   const { canPrompt, install, standalone } = useInstall()
+  const openGuide = useGuide()
   if (standalone) return null
   return (
     <Card>
@@ -332,8 +334,8 @@ function InstallCard() {
             <DownloadIcon /> Install Abstractor
           </Button>
         )}
-        <Button variant={canPrompt ? "outline" : "default"} className="rounded-full" asChild>
-          <Link to="/install">Step-by-step guide</Link>
+        <Button variant={canPrompt ? "outline" : "default"} className="rounded-full" onClick={() => openGuide("phone")}>
+          Step-by-step guide
         </Button>
       </CardFooter>
     </Card>

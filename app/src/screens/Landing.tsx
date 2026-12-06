@@ -1,7 +1,7 @@
 import * as React from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useQuery } from "convex/react"
-import { ArrowRightIcon, PlusIcon, TrophyIcon } from "lucide-react"
+import { ArrowRightIcon, CircleHelpIcon, PlusIcon, TrophyIcon } from "lucide-react"
 import { animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useTransform, type MotionValue } from "motion/react"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
 import { shuffle } from "@/lib/gallery"
+import { useGuide } from "@/lib/guide"
 import { api } from "../../convex/_generated/api"
 import type { Doc } from "../../convex/_generated/dataModel"
 
@@ -126,6 +127,7 @@ function PullArrow({ onLaunch, depth }: { onLaunch: () => boolean; depth: Motion
 
 export default function Landing() {
   const navigate = useNavigate()
+  const openGuide = useGuide()
   const { requireSignIn, signIn, viewAs, isLoading } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
   // How far the arrow is pulled (0..1). The backdrop zooms out and blurs with it.
@@ -333,6 +335,22 @@ export default function Landing() {
       <p className="pointer-events-none absolute inset-x-0 bottom-6 z-10 text-center font-mono text-xs text-muted-foreground max-md:hidden">
         © {new Date().getFullYear()} Krish
       </p>
+
+      {/* Bottom left, so the top bar stays uncrowded on phones. */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="secondary"
+            size="icon-lg"
+            className="absolute bottom-6 left-6 z-10 size-12 rounded-full md:left-10"
+            onClick={() => openGuide()}
+            aria-label="App guide"
+          >
+            <CircleHelpIcon className="size-5" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="right">How it all works</TooltipContent>
+      </Tooltip>
 
       {/* big round arrow: pull it back like a slingshot and let go to fly into the gallery */}
       <PullArrow depth={depth} onLaunch={() => enter("/feed")} />

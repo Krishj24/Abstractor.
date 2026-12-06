@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { AnimatePresence, MotionConfig } from "motion/react"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { GuideProvider } from "@/components/AppGuide"
 import { MoodSync } from "@/components/MoodSync"
 import { SessionProvider } from "@/components/session"
 import { ChatKeysProvider } from "@/components/chat-keys"
@@ -16,7 +17,6 @@ import Callback from "@/screens/Callback"
 import Drift from "@/screens/Drift"
 import Feed from "@/screens/Feed"
 import Contact from "@/screens/Contact"
-import Install from "@/screens/Install"
 import FolderPage from "@/screens/FolderPage"
 import Folders from "@/screens/Folders"
 import Landing from "@/screens/Landing"
@@ -52,6 +52,8 @@ function AnimatedRoutes() {
         <Route path="/" element={<ZoomThrough><Landing /></ZoomThrough>} />
         <Route path="/welcome" element={<Navigate to="/" replace />} />
         <Route path="/callback" element={<Callback />} />
+        {/* The guide is a popup, not a page: old /install links land in the gallery with it open. */}
+        <Route path="/install" element={<Navigate to="/feed" replace state={{ guide: "phone" }} />} />
         {/* The gallery is open to look at: cards, pitches, the top of the charts. Opening an
             artifact live, Drift, the rest of the feed and posting/saving/reviewing need an account;
             sign-in lands people back on the same page. */}
@@ -61,7 +63,6 @@ function AnimatedRoutes() {
           <Route path="/a/:id" element={<ArtifactPage />} />
           <Route path="/u/:handle" element={<Profile />} />
           <Route path="/boards" element={<Leaderboards />} />
-          <Route path="/install" element={<Install />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/a/:id/edit" element={<Members><Submit /></Members>} />
           <Route path="/submit" element={<Members><Submit /></Members>} />
@@ -87,7 +88,9 @@ export function App() {
           <SessionProvider>
             <ChatKeysProvider>
               <MoodSync />
-              <AnimatedRoutes />
+              <GuideProvider>
+                <AnimatedRoutes />
+              </GuideProvider>
               <ThemedToaster />
             </ChatKeysProvider>
           </SessionProvider>
