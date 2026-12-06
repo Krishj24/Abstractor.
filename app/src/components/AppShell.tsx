@@ -173,6 +173,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-svh p-2 md:p-5">
+      {/* Keeps the board's top curve on screen while scrolling: paints the room over the gap above the
+          header and outside its two corners, so the page slides under the frame instead of past it.
+          It sits 1px low to hide the hairline of content that otherwise shows along the top edge. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-2 top-0 z-30 h-10 overflow-hidden md:inset-x-5 md:h-16"
+      >
+        <div className="mt-[9px] h-16 rounded-t-[2rem] shadow-[0_0_0_3rem_var(--background)] md:mt-[21px] md:h-24 md:rounded-t-[2.75rem]" />
+      </div>
       <div className="min-h-[calc(100svh-1rem)] rounded-[2rem] bg-board md:min-h-[calc(100svh-2.5rem)] md:rounded-[2.75rem]">
         <header className="sticky top-2 z-30 flex items-center gap-1 rounded-t-[2rem] bg-board/85 px-3 py-5 sm:gap-4 sm:px-5 backdrop-blur md:top-5 md:rounded-t-[2.75rem] md:px-12 md:py-7">
           <Link to="/" className="text-lg font-bold tracking-tight">
