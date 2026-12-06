@@ -1,3 +1,4 @@
+import * as React from "react"
 import { Link, useParams } from "react-router-dom"
 import { ExternalLinkIcon, PlusIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -6,6 +7,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { ArtifactCard, Masonry, PersonAvatar, SectionHeading } from "@/components/gallery-bits"
 import { Skeleton } from "@/components/ui/skeleton"
 import { FollowButton } from "@/components/FollowButton"
+import { FollowListDialog, type FollowTab } from "@/components/FollowListDialog"
 import { useSession } from "@/components/session"
 import { relativeDate } from "@/lib/gallery"
 import { useQuery } from "convex/react"
@@ -24,6 +26,7 @@ export default function Profile() {
   const mine = useQuery(api.artifacts.listByCreator, { handle })
   const ranks = useQuery(api.boards.creatorRank, { handle })
   const social = useQuery(api.follows.status, { handle })
+  const [listTab, setListTab] = React.useState<FollowTab | null>(null)
 
   if (person === undefined) {
     return (
@@ -67,8 +70,14 @@ export default function Profile() {
             </p>
             <p className="max-w-md text-muted-foreground">{person.bio}</p>
             {social && (
-              <p className="font-mono text-xs text-muted-foreground">
-                {social.followers} follower{social.followers === 1 ? "" : "s"} · {social.followingCount} following
+              <p className="flex gap-3 font-mono text-xs text-muted-foreground">
+                <button type="button" className="hover:text-foreground hover:underline" onClick={() => setListTab("followers")}>
+                  <span className="font-semibold text-foreground">{social.followers}</span> follower{social.followers === 1 ? "" : "s"}
+                </button>
+                <span aria-hidden>·</span>
+                <button type="button" className="hover:text-foreground hover:underline" onClick={() => setListTab("following")}>
+                  <span className="font-semibold text-foreground">{social.followingCount}</span> following
+                </button>
               </p>
             )}
             {!isMe && person.status === "active" && <FollowButton handle={person.handle} name={person.name} />}
@@ -104,6 +113,14 @@ export default function Profile() {
           </div>
         )}
       </section>
+
+      <FollowListDialog
+        handle={person.handle}
+        name={person.name}
+        tab={listTab}
+        onTabChange={setListTab}
+        onClose={() => setListTab(null)}
+      />
 
       <section className="space-y-6">
         <SectionHeading

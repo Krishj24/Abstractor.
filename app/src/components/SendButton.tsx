@@ -25,6 +25,7 @@ import { seal } from "@/lib/chat-crypto"
 import { cn } from "@/lib/utils"
 import { toastError } from "@/lib/errors"
 import { api } from "../../convex/_generated/api"
+import type { Id } from "../../convex/_generated/dataModel"
 
 // Share sheet: your connections up top (tap to pick, then send privately), and ways to share
 // the artifact outside the app below.
@@ -132,6 +133,7 @@ function ShareBody({
         await convex.mutation(api.messages.send, {
           toHandle: handle,
           ...sealed,
+          artifactId: artifact.id as Id<"artifacts">,
         })
       }
       toast(
