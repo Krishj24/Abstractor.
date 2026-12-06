@@ -203,6 +203,10 @@ export default function Landing() {
         <div className="flex items-center gap-2">
           <MoodPicker />
           <ThemeToggle />
+          {/* Phones have no room up here; they use the button in the bottom corner. */}
+          <Button variant="ghost" size="sm" className="hidden rounded-full md:inline-flex" onClick={() => openGuide()}>
+            <CircleHelpIcon /> Guide
+          </Button>
           {isLoading ? null : viewAs === "signed-out" ? (
             <>
               <Button variant="ghost" size="sm" className="rounded-full" onClick={() => requireSignIn("join Abstractor")}>

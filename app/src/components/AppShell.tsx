@@ -192,11 +192,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="ml-auto flex items-center sm:gap-2">
             <MoodPicker />
-            <ThemeToggle className={cn("rounded-full", person && "max-sm:hidden")} />
+            <ThemeToggle className="rounded-full max-sm:hidden" />
             <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setSearchOpen(true)} aria-label="Search">
               <SearchIcon />
             </Button>
-            {person && <HeaderSocial className="gap-0 sm:gap-2" />}
+            {/* Labelled wherever the top bar has room for the word. */}
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full lg:w-auto lg:px-3 xl:w-8 xl:px-0 2xl:w-auto 2xl:px-3"
+              onClick={() => openGuide()}
+              aria-label="App guide"
+              title="App guide"
+            >
+              <CircleHelpIcon />
+              <span className="hidden lg:inline xl:hidden 2xl:inline">Guide</span>
+            </Button>
+            {person && <HeaderSocial className="gap-0 max-sm:[&>a]:hidden sm:gap-2" />}
             <Button className="hidden rounded-full px-5 md:inline-flex" onClick={() => requireSignIn("post an artifact", () => navigate("/submit"))}>
               <PlusIcon /> Post yours
             </Button>
@@ -268,11 +280,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 >
                   <CircleHelpIcon className="size-4" /> App guide
                 </button>
-                {person && (
-                  <div className="flex items-center gap-2 px-4 text-lg text-muted-foreground sm:hidden">
-                    <ThemeToggle className="-ml-2 rounded-full" /> Lights
-                  </div>
-                )}
+                <div className="flex items-center gap-2 px-4 text-lg text-muted-foreground sm:hidden">
+                  <ThemeToggle className="-ml-2 rounded-full" /> Lights
+                </div>
               </SheetContent>
             </Sheet>
           </div>
