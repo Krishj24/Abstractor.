@@ -15,6 +15,7 @@ import ArtifactPage from "@/screens/ArtifactPage"
 import Callback from "@/screens/Callback"
 import Drift from "@/screens/Drift"
 import Feed from "@/screens/Feed"
+import Install from "@/screens/Install"
 import FolderPage from "@/screens/FolderPage"
 import Folders from "@/screens/Folders"
 import Landing from "@/screens/Landing"
@@ -59,6 +60,7 @@ function AnimatedRoutes() {
           <Route path="/a/:id" element={<ArtifactPage />} />
           <Route path="/u/:handle" element={<Profile />} />
           <Route path="/boards" element={<Leaderboards />} />
+          <Route path="/install" element={<Install />} />
           <Route path="/a/:id/edit" element={<Members><Submit /></Members>} />
           <Route path="/submit" element={<Members><Submit /></Members>} />
           <Route path="/folders" element={<Members><Folders /></Members>} />

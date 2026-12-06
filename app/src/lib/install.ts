@@ -38,7 +38,15 @@ function isStandalone() {
 }
 
 function isIos() {
-  return /iPad|iPhone|iPod/.test(navigator.userAgent)
+  // iPadOS 13+ reports itself as a Mac; a Mac with a touch screen is an iPad.
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  )
+}
+
+function isAndroid() {
+  return /Android/.test(navigator.userAgent)
 }
 
 export function useInstall() {
@@ -52,5 +60,5 @@ export function useInstall() {
     deferred = null
     emit()
   }, [])
-  return { canPrompt, install, standalone: isStandalone(), ios: isIos() }
+  return { canPrompt, install, standalone: isStandalone(), ios: isIos(), android: isAndroid() }
 }

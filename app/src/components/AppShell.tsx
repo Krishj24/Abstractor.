@@ -254,7 +254,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span>
             ABSTRACTOR<span className="text-glow">.</span>
           </span>
-          <span>© {new Date().getFullYear()} Krish</span>
+          <span className="flex items-center gap-4">
+            <Link to="/install" className="hover:text-foreground">
+              Add to your phone
+            </Link>
+            <span>© {new Date().getFullYear()} Krish</span>
+          </span>
         </footer>
       </div>
 

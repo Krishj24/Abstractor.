@@ -316,25 +316,26 @@ function PasswordDialog() {
 
 /** Offer to install Abstractor as an app. Hidden when already installed or not installable here. */
 function InstallCard() {
-  const { canPrompt, install, standalone, ios } = useInstall()
-  if (standalone || (!canPrompt && !ios)) return null
+  const { canPrompt, install, standalone } = useInstall()
+  if (standalone) return null
   return (
     <Card>
       <CardHeader>
         <CardTitle>Install the app</CardTitle>
         <CardDescription>
-          {canPrompt
-            ? "Open Abstractor from your home screen or desktop, in its own window."
-            : "On iPhone or iPad: tap Share, then “Add to Home Screen”."}
+          Open Abstractor from your home screen or desktop, in its own window, on iPhone, iPad or Android.
         </CardDescription>
       </CardHeader>
-      {canPrompt && (
-        <CardFooter>
+      <CardFooter className="gap-2">
+        {canPrompt && (
           <Button className="rounded-full" onClick={() => void install()}>
             <DownloadIcon /> Install Abstractor
           </Button>
-        </CardFooter>
-      )}
+        )}
+        <Button variant={canPrompt ? "outline" : "default"} className="rounded-full" asChild>
+          <Link to="/install">Step-by-step guide</Link>
+        </Button>
+      </CardFooter>
     </Card>
   )
 }
