@@ -51,6 +51,8 @@ import { ArtifactCard, PersonAvatar, SectionHeading, Stars } from "@/components/
 import { SaveButton } from "@/components/SaveButton"
 import { ShareButton } from "@/components/ShareButton"
 import { RankBadge } from "@/components/RankBadge"
+import { ShareCardButton } from "@/components/ShareCard"
+import { artifactCardInput } from "@/lib/share-card-inputs"
 import { SendButton } from "@/components/SendButton"
 import { SignInWall } from "@/components/SignInWall"
 import { useSession } from "@/components/session"
@@ -487,6 +489,14 @@ export default function ArtifactPage() {
                       : `I put ${a.title} on Abstractor. Try it live:`
                     : `${a.title} by ${a.creator.name}, on Abstractor:`
                 }
+              />
+            )}
+            {a.status === "live" && (
+              <ShareCardButton
+                input={() => artifactCardInput(a, stats)}
+                path={`/a/${a._id}`}
+                filename={`abstractor-${a.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`}
+                label={isMine ? "Share my card" : "Card"}
               />
             )}
             <Button variant="outline" className="rounded-full" onClick={() => navigate(`/drift?from=${a._id}`)}>

@@ -8,6 +8,8 @@ import { ArtifactCard, Masonry, PersonAvatar, SectionHeading } from "@/component
 import { Skeleton } from "@/components/ui/skeleton"
 import { FollowButton } from "@/components/FollowButton"
 import { ShareButton } from "@/components/ShareButton"
+import { ShareCardButton } from "@/components/ShareCard"
+import { creatorCardInput } from "@/lib/share-card-inputs"
 import { FollowListDialog, type FollowTab } from "@/components/FollowListDialog"
 import { useSession } from "@/components/session"
 import { relativeDate } from "@/lib/gallery"
@@ -94,6 +96,21 @@ export default function Profile() {
                         : "Here's what I've built, on Abstractor:"
                       : `${person.name} builds fun things. See them on Abstractor:`
                   }
+                />
+              )}
+              {person.status === "active" && (
+                <ShareCardButton
+                  input={() =>
+                    creatorCardInput(
+                      person,
+                      (mine ?? []).filter((x) => x.status === "live"),
+                      ranks,
+                      social?.followers
+                    )
+                  }
+                  path={`/u/${person.handle}`}
+                  filename={`abstractor-${person.handle}`}
+                  label={isMe ? "Share my card" : "Card"}
                 />
               )}
             </div>

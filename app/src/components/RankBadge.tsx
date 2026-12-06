@@ -30,7 +30,7 @@ export function RankBadge({ artifactId }: { artifactId: string }) {
 
   return (
     <div className="space-y-2">
-      <p className="font-mono text-xs text-muted-foreground uppercase">Badge for your README</p>
+      <p className="font-mono text-xs text-muted-foreground uppercase">Live badge for a README</p>
       <img src={img} alt="Abstractor rank badge" className="h-5" />
       <Button variant="outline" size="sm" className="rounded-full" onClick={copy}>
         {copied ? <CheckIcon /> : <CopyIcon />} Copy Markdown
