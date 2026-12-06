@@ -57,7 +57,7 @@ export default function Submit() {
       <Empty className="min-h-[60vh] border">
         <EmptyHeader>
           <EmptyTitle>Sign in to post an artifact.</EmptyTitle>
-          <EmptyDescription>Browsing is open to everyone; posting needs an account.</EmptyDescription>
+          <EmptyDescription>Anyone can browse. To post, you'll need an account.</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
           <Button className="rounded-full" onClick={signIn}>
@@ -228,7 +228,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
             {editing ? `Editing ${editing.title}` : "Hang something on the wall."}
           </h1>
           <p className="text-muted-foreground">
-            Abstractor doesn't host anything — point it at where your thing already lives. It goes live the moment you save.
+            We don't host anything: just show us where your thing already lives. It goes live the moment you save.
           </p>
         </div>
 
@@ -258,7 +258,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
           {check === "checking" && (
             <Alert>
               <LoaderIcon className="animate-spin" />
-              <AlertTitle>Checking whether it can be shown inside Abstractor…</AlertTitle>
+              <AlertTitle>Checking whether we can show it right here…</AlertTitle>
             </Alert>
           )}
           {check === "embeds" && (
@@ -381,7 +381,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
             ) : null}
             <FieldDescription>
               {categories?.length === 0
-                ? "No categories yet — the owner hasn't set them up."
+                ? "No categories yet. We're still setting them up."
                 : autoPicked
                   ? "Picked from your title and pitch. Change it if it's off — it decides which board your artifact climbs."
                   : "One category per artifact — it's what decides which board it climbs. Nothing fits? “Something else” is there for that."}

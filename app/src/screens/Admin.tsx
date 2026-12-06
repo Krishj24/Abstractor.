@@ -490,7 +490,7 @@ function PeopleTable() {
                 <TableCell className="text-right font-mono">{p.artifactCount}</TableCell>
                 <TableCell>
                   {p.role === "owner" ? (
-                    <Badge>Owner</Badge>
+                    <Badge>Admin</Badge>
                   ) : p.status === "banned" ? (
                     <Badge variant="destructive">Banned</Badge>
                   ) : (
@@ -611,7 +611,7 @@ function Overview() {
         <Stat label="Artifacts live" value={n(stats.artifacts.live)} hint={`${stats.artifacts.hidden} hidden`} />
         <Stat label="Reviews" value={n(stats.reviews)} />
         <Stat label="Saves" value={n(stats.saves)} />
-        <Stat label="Owners" value={members.owners} />
+        <Stat label="Admins" value={members.owners} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -802,7 +802,7 @@ function AdminScreen() {
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <div className="space-y-2">
-        <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">Admin · owner only</p>
+        <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">Admin · private</p>
         <h1 className="text-3xl font-semibold tracking-tight">Keeping the walls clean.</h1>
       </div>
       <Tabs defaultValue="overview" className="space-y-6">
@@ -857,9 +857,9 @@ export default function Admin() {
     return (
       <Empty className="min-h-[50vh]">
         <EmptyHeader>
-          <EmptyTitle>Owner only.</EmptyTitle>
+          <EmptyTitle>This room is private.</EmptyTitle>
           <EmptyDescription>
-            {viewer ? "This room is for whoever runs Abstractor." : "Sign in as the owner to see this."}
+            {viewer ? "You don't have access to it." : "Sign in to continue."}
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent className="flex-row justify-center">

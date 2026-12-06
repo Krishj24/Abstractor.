@@ -29,7 +29,7 @@ const TOPICS = [
   { label: "Collaborate", subject: "Let's work together" },
   { label: "Get featured", subject: "Featuring my artifact on Abstractor" },
   { label: "Something's broken", subject: "Something's broken on Abstractor" },
-  { label: "Just saying hi", subject: "Hello from a visitor" },
+  { label: "Just saying hi", subject: "Hi Abstractor" },
 ]
 
 // What a private note is about. The owner sees it as a label in Admin.
@@ -58,7 +58,7 @@ function LeaveANote() {
     if (ok) {
       setMessage("")
       setSent(true)
-      toast("Note sent. Only the owner can see it.")
+      toast("Note sent. Only we can see it.")
     }
   }
 
@@ -71,15 +71,15 @@ function LeaveANote() {
         <CardDescription className="flex items-start gap-1.5">
           <LockIcon className="mt-0.5 size-3.5 shrink-0" />
           <span>
-            No need to start a conversation. Only the owner can read this: it isn't shown to anyone else, and
-            it doesn't appear anywhere on the site. It does come with your name, so I know who it's from.
+            No need to start a conversation. Only we can read this: it isn't shown to anyone else, and
+            it doesn't appear anywhere on the site. It does come with your name, so we know it's from you.
           </span>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {sent ? (
           <div className="space-y-3">
-            <p className="text-sm">Thanks, it's in. I read every one.</p>
+            <p className="text-sm">Thanks, we've got it. We read every one.</p>
             <Button variant="outline" size="sm" className="rounded-full" onClick={() => setSent(false)}>
               Leave another
             </Button>
@@ -145,10 +145,10 @@ export default function Contact() {
     <div className="mx-auto max-w-2xl space-y-8 py-6">
       <div className="space-y-3">
         <p className="font-mono text-xs tracking-widest text-glow uppercase">Say hello</p>
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Talk to the person behind this.</h1>
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Talk to us.</h1>
         <p className="leading-relaxed text-muted-foreground">
-          Abstractor is run by one person, no team. If you want to talk about the gallery, an artifact, a
-          collaboration, or something that's broken, you can reach me directly.
+          Got something to say about the gallery, an artifact, a collaboration, or something that's broken?
+          You can reach us directly.
         </p>
       </div>
 
@@ -160,7 +160,7 @@ export default function Contact() {
             <PersonAvatar person={owner} className="size-16 text-lg" />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-lg font-semibold">{owner.name}</p>
-              <p className="font-mono text-xs text-muted-foreground">@{owner.handle} · owner</p>
+              <p className="font-mono text-xs text-muted-foreground">@{owner.handle} · Abstractor</p>
               {owner.bio && <p className="pt-1 text-sm leading-relaxed text-muted-foreground">{owner.bio}</p>}
             </div>
             {links.length > 0 && (
@@ -182,16 +182,16 @@ export default function Contact() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <MessageCircleIcon className="size-4" /> Message me here
+              <MessageCircleIcon className="size-4" /> Message us here
             </CardTitle>
             <CardDescription>
-              A private chat inside Abstractor. You'll need to be signed in so I know who I'm talking to.
+              A private chat inside Abstractor. You'll need to be signed in so we know it's you.
             </CardDescription>
           </CardHeader>
           <CardContent>
             <Button
               className="rounded-full"
-              onClick={() => requireSignIn("message the owner", () => navigate(`/messages/${owner.handle}`))}
+              onClick={() => requireSignIn("message us", () => navigate(`/messages/${owner.handle}`))}
             >
               <MessageCircleIcon /> Start a chat
             </Button>
@@ -220,8 +220,8 @@ export default function Contact() {
       )}
 
       <p className="text-sm leading-relaxed text-muted-foreground">
-        One person, so replies can take a few days. If an artifact is spam, stolen or harmful, use the Report
-        button on its page instead — that goes straight to my moderation queue.{" "}
+        We can take a few days to reply. If an artifact is spam, stolen or harmful, use the Report
+        button on its page instead — that comes straight to us.{" "}
         <Link to="/feed" className="underline underline-offset-4">
           Back to the gallery
         </Link>

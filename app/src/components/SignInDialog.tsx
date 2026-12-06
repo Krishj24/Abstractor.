@@ -29,7 +29,7 @@ export function SignInDialog({
         <DialogHeader>
           <DialogTitle>Sign in to {reason}</DialogTitle>
           <DialogDescription>
-            The gallery is for members. An account is free, and it's how you
+            Come on in. Your account is free, and it's how you
             wander, post, review and save.
           </DialogDescription>
         </DialogHeader>

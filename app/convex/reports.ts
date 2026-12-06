@@ -29,7 +29,7 @@ export const create = mutation({
       )
       .take(50)
     if (mine.some((r) => r.status === "open"))
-      fail("INVALID", "You've already reported this — the owner will take a look.")
+      fail("INVALID", "You've already reported this. We'll take a look.")
 
     await ctx.db.insert("reports", {
       artifactId,

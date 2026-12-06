@@ -389,7 +389,7 @@ export default function Settings() {
       <Card>
         <CardHeader>
           <CardTitle>Credentials</CardTitle>
-          <CardDescription>Handled by the sign-in provider, never stored by Abstractor.</CardDescription>
+          <CardDescription>Our sign-in provider handles this. We never store it.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between gap-4">

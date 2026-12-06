@@ -233,7 +233,7 @@ export default function Leaderboards() {
       </SwapFade>
       {result?.more && (
         <SignInWall title="Join to see the full chart.">
-          The top {TOP_N} is public. Members see every rank, and can review and save what's on it.
+          The top {TOP_N} is public. Join us to see every rank, and to review and save what's on it.
         </SignInWall>
       )}
     </div>

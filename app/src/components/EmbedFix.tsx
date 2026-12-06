@@ -97,7 +97,7 @@ export function EmbedFix({
       {reason !== "unreachable" && (
         <>
           <p className="text-muted-foreground">
-            To run live on Abstractor, let it frame your site. Pick where it's hosted:
+            To run live here, let us frame your site. Pick where it's hosted:
           </p>
           <div className="flex flex-wrap gap-1.5">
             {HOSTS.map((h) => (

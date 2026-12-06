@@ -205,10 +205,10 @@ export default function Feed() {
       {variant === "newcomer" && (
         <Alert className="rounded-3xl">
           <SparklesIcon />
-          <AlertTitle>This is an even mix — the gallery doesn't know you yet.</AlertTitle>
+          <AlertTitle>This is an even mix — we don't know you yet.</AlertTitle>
           <AlertDescription>
-            Open things, stay a while, come back tomorrow. The feed leans toward what you linger on, keeps some room for the
-            in-between, and slips in a wildcard now and then.
+            Open things, stay a while, come back tomorrow. We'll lean toward what you linger on, keep some room for the
+            in-between, and slip in a wildcard now and then.
           </AlertDescription>
         </Alert>
       )}

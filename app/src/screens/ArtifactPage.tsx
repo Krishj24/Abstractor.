@@ -358,7 +358,7 @@ function ReportDialog({
     setBusy(false)
     if (!ok) return
     onOpenChange(false)
-    toast("Report sent", { description: "Thanks — the owner will take a look." })
+    toast("Report sent", { description: "Thanks, we'll take a look." })
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -366,7 +366,7 @@ function ReportDialog({
         <DialogHeader>
           <DialogTitle>Report this artifact</DialogTitle>
           <DialogDescription>
-            Reports go to the owner. Five reports from different people hide an artifact until it's reviewed.
+            Your report comes straight to us. Five reports from different people hide an artifact until we've reviewed it.
           </DialogDescription>
         </DialogHeader>
         <RadioGroup value={reason} onValueChange={(r) => setReason(r as ReportReason)} className="gap-3">
@@ -468,7 +468,9 @@ export default function ArtifactPage() {
           <EyeOffIcon />
           <AlertTitle>Hidden</AlertTitle>
           <AlertDescription>
-            This artifact was hidden after reports. Only its creator and the owner can see it.
+            {isMine
+              ? "We hid yours after reports. Right now only you and we can see it."
+              : "This artifact is hidden. Only you and its creator can see it."}
           </AlertDescription>
         </Alert>
       )}

@@ -55,7 +55,7 @@ function AnimatedRoutes() {
         {/* The gallery is open to look at: cards, pitches, the top of the charts. Opening an
             artifact live, Drift, the rest of the feed and posting/saving/reviewing need an account;
             sign-in lands people back on the same page. */}
-        <Route path="/drift" element={<RequireMember reason="Drift is for members: it learns your taste as you go."><PageFade><Drift /></PageFade></RequireMember>} />
+        <Route path="/drift" element={<RequireMember reason="Join us to drift: we learn your taste as you go."><PageFade><Drift /></PageFade></RequireMember>} />
         <Route element={<ShellLayout />}>
           <Route path="/feed" element={<Feed />} />
           <Route path="/a/:id" element={<ArtifactPage />} />

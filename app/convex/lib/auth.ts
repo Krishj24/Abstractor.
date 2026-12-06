@@ -65,6 +65,6 @@ export async function requireMember(ctx: Ctx): Promise<Doc<"profiles">> {
 /** An active owner. Use for every admin read and write. */
 export async function requireOwner(ctx: Ctx): Promise<Doc<"profiles">> {
   const viewer = await requireMember(ctx)
-  if (viewer.role !== "owner") fail("FORBIDDEN", "Only the owner can do that.")
+  if (viewer.role !== "owner") fail("FORBIDDEN", "You don't have access to do that.")
   return viewer
 }

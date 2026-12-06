@@ -60,7 +60,7 @@ async function banProfile(
   const p = await ctx.db.get(profileId)
   if (!p) fail("NOT_FOUND", "That person doesn't exist.")
   if (p._id === owner._id) fail("INVALID", "You can't ban yourself.")
-  if (p.role === "owner") fail("FORBIDDEN", "Owners can't be banned.")
+  if (p.role === "owner") fail("FORBIDDEN", "Admins can't be banned.")
   if (p.status !== "banned") await ctx.db.patch(p._id, { status: "banned" })
 
   const now = Date.now()

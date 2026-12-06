@@ -16,12 +16,12 @@ const STEPS = [
   {
     n: "02",
     title: "People wander in",
-    body: "Visitors try it right in the page, stay a while, and leave a review if it earned one.",
+    body: "They try yours right in the page, stay a while, and leave a review if you've earned one.",
   },
   {
     n: "03",
     title: "Climb the charts",
-    body: "Footfall and reviews rank artifacts and their makers by the week, by the month, and as new hits.",
+    body: "Footfall and reviews rank you and your work by the week, by the month, and as new hits.",
   },
 ]
 

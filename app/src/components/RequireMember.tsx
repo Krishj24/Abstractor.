@@ -32,7 +32,7 @@ function GateFrame({ children, inline }: { children: React.ReactNode; inline?: b
 export function RequireMember({
   children,
   inline,
-  reason = "Posting, saving and reviewing need an account. Browsing never does.",
+  reason = "You'll need an account to post, save and review. Never to browse.",
 }: {
   children: React.ReactNode
   inline?: boolean
@@ -74,7 +74,7 @@ export function RequireMember({
       <GateFrame inline={inline}>
         <Headline light="Account" bold="suspended." className="md:text-7xl" />
         <p className="mt-4 max-w-sm text-sm text-balance text-muted-foreground md:text-base">
-          This account can't use the gallery right now.
+          Your account can't use the gallery right now.
         </p>
         <Button variant="outline" className="mt-8 rounded-full px-5" onClick={signOut}>
           Sign out
