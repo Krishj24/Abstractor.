@@ -53,6 +53,14 @@ export const reportReason = v.union(
   v.literal("harmful"),
   v.literal("stolen")
 )
+/** What a private note to the owner is about (the Contact page). */
+export const feedbackTopic = v.union(
+  v.literal("feedback"),
+  v.literal("idea"),
+  v.literal("broken"),
+  v.literal("hello")
+)
+
 export const reportStatus = v.union(
   v.literal("open"),
   v.literal("dismissed"),

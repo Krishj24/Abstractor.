@@ -16,6 +16,7 @@ import type * as categories from "../categories.js";
 import type * as chat from "../chat.js";
 import type * as crons from "../crons.js";
 import type * as feed from "../feed.js";
+import type * as feedback from "../feedback.js";
 import type * as folders from "../folders.js";
 import type * as follows from "../follows.js";
 import type * as http from "../http.js";
@@ -53,6 +54,7 @@ declare const fullApi: ApiFromModules<{
   chat: typeof chat;
   crons: typeof crons;
   feed: typeof feed;
+  feedback: typeof feedback;
   folders: typeof folders;
   follows: typeof follows;
   http: typeof http;

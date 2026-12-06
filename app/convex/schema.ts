@@ -3,6 +3,7 @@ import { v } from "convex/values"
 import {
   artifactStatus,
   board,
+  feedbackTopic,
   cover,
   folderColor,
   links,
@@ -142,6 +143,20 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_artifactId_and_status", ["artifactId", "status"])
     .index("by_artifactId_and_reporterId", ["artifactId", "reporterId"]),
+
+  /**
+   * Private notes left on the Contact page. Only the owner can read them (admin.feedbackList);
+   * nothing else queries this table, and it never shows up anywhere public.
+   */
+  feedback: defineTable({
+    authorId: v.id("profiles"),
+    topic: feedbackTopic,
+    message: v.string(),
+    /** Has the owner opened it in Admin. */
+    read: v.boolean(),
+  })
+    .index("by_read", ["read"])
+    .index("by_authorId", ["authorId"]),
 
   /** Plain per-category taste score for a person or a signed-out device. */
   tasteScores: defineTable({

@@ -6,7 +6,7 @@ import { checkUpload, THUMB_MAX_BYTES } from "./artifacts"
 import { latestRuns } from "./boards"
 import { fail, requireOwner } from "./lib/auth"
 import { artifactCard, toCard } from "./lib/cards"
-import { folderColor, profileStatus, reportReason, role } from "./lib/validators"
+import { feedbackTopic, folderColor, profileStatus, reportReason, role } from "./lib/validators"
 
 // Owner-only moderation and category management. EVERY function here starts with
 // requireOwner: hiding the Admin screen in the UI is not access control.
@@ -307,6 +307,90 @@ export const restoreArtifact = mutation({
       openReportCount: 0,
       updatedAt: Date.now(),
     })
+    return null
+  },
+})
+
+// ── private notes from the Contact page ────────────────────────────────────
+
+const NOTES_SHOWN = 200
+
+/** Owner: how many notes are unread (the Admin tab badge). */
+export const feedbackUnreadCount = query({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const unread = await ctx.db
+      .query("feedback")
+      .withIndex("by_read", (q) => q.eq("read", false))
+      .take(99)
+    return unread.length
+  },
+})
+
+/** Owner: the newest notes first, with who sent each. */
+export const feedbackList = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      _id: v.id("feedback"),
+      createdAt: v.number(),
+      topic: feedbackTopic,
+      message: v.string(),
+      read: v.boolean(),
+      author: v.union(
+        v.object({
+          handle: v.string(),
+          name: v.string(),
+          avatarUrl: v.union(v.string(), v.null()),
+          hue: v.number(),
+        }),
+        v.null()
+      ),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const rows = await ctx.db.query("feedback").order("desc").take(NOTES_SHOWN)
+    return await Promise.all(
+      rows.map(async (r) => {
+        const p = await ctx.db.get(r.authorId)
+        return {
+          _id: r._id,
+          createdAt: r._creationTime,
+          topic: r.topic,
+          message: r.message,
+          read: r.read,
+          author: p
+            ? { handle: p.handle, name: p.name, avatarUrl: p.avatarUrl ?? null, hue: p.hue }
+            : null,
+        }
+      })
+    )
+  },
+})
+
+/** Owner: mark a note read or unread. */
+export const setFeedbackRead = mutation({
+  args: { id: v.id("feedback"), read: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { id, read }) => {
+    await requireOwner(ctx)
+    if (!(await ctx.db.get(id))) fail("NOT_FOUND", "That note is gone.")
+    await ctx.db.patch(id, { read })
+    return null
+  },
+})
+
+/** Owner: delete a note for good. */
+export const deleteFeedback = mutation({
+  args: { id: v.id("feedback") },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    await requireOwner(ctx)
+    if (!(await ctx.db.get(id))) fail("NOT_FOUND", "That note is gone.")
+    await ctx.db.delete(id)
     return null
   },
 })

@@ -2,7 +2,7 @@ import * as React from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 import { useConvex, useMutation, usePaginatedQuery, useQuery } from "convex/react"
-import { ArrowDownIcon, ArrowUpIcon, EyeIcon, ImageDownIcon, LoaderIcon, MoreHorizontalIcon, PlusIcon, ShieldAlertIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, CheckIcon, EyeIcon, ImageDownIcon, LoaderIcon, MailOpenIcon, MoreHorizontalIcon, PlusIcon, ShieldAlertIcon, Trash2Icon } from "lucide-react"
 import { Bar, BarChart, CartesianGrid, XAxis } from "recharts"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
@@ -153,6 +153,98 @@ const WHY: Record<"reports" | "ban" | "owner", string> = {
   reports: `Auto-hidden after ${AUTO_HIDE_REPORTS} reports`,
   ban: "Creator is banned",
   owner: "Hidden by you",
+}
+
+const NOTE_TOPIC_LABEL = {
+  feedback: "Feedback",
+  idea: "An idea",
+  broken: "Something's broken",
+  hello: "Just saying hi",
+} as const
+
+/** Private notes people left on the Contact page. Nobody but the owner can read these. */
+function Notes() {
+  const notes = useQuery(api.admin.feedbackList)
+  const setRead = useMutation(api.admin.setFeedbackRead)
+  const remove = useMutation(api.admin.deleteFeedback)
+  const [confirming, setConfirming] = React.useState<Id<"feedback"> | null>(null)
+
+  if (notes === undefined) return <Loading />
+  if (notes.length === 0)
+    return (
+      <Empty className="border">
+        <EmptyHeader>
+          <EmptyTitle>No notes yet.</EmptyTitle>
+          <EmptyDescription>Anything people leave on the Contact page lands here, for your eyes only.</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+
+  return (
+    <div className="space-y-4">
+      {notes.map((n) => (
+        <Card key={n._id} className={n.read ? "opacity-70" : undefined}>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {n.author ? (
+                <>
+                  <PersonAvatar person={n.author} className="size-7" />
+                  <Link to={`/u/${n.author.handle}`} className="text-sm font-medium hover:underline">
+                    {n.author.name}
+                  </Link>
+                </>
+              ) : (
+                <span className="text-sm font-medium">Someone who has since left</span>
+              )}
+              <Badge variant="outline">{NOTE_TOPIC_LABEL[n.topic]}</Badge>
+              {!n.read && <Badge>New</Badge>}
+              <span className="ml-auto font-mono text-xs text-muted-foreground">{relativeDate(n.createdAt)}</span>
+            </div>
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">{n.message}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                onClick={() => void run(() => setRead({ id: n._id, read: !n.read }))}
+              >
+                {n.read ? <MailOpenIcon /> : <CheckIcon />} {n.read ? "Mark unread" : "Mark read"}
+              </Button>
+              {n.author && (
+                <Button variant="outline" size="sm" className="rounded-full" asChild>
+                  <Link to={`/messages/${n.author.handle}`}>Reply in chat</Link>
+                </Button>
+              )}
+              {confirming === n._id ? (
+                <>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="rounded-full"
+                    onClick={() => void run(() => remove({ id: n._id })).then(() => setConfirming(null))}
+                  >
+                    Delete for good
+                  </Button>
+                  <Button variant="ghost" size="sm" className="rounded-full" onClick={() => setConfirming(null)}>
+                    Keep it
+                  </Button>
+                </>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-full text-muted-foreground"
+                  onClick={() => setConfirming(n._id)}
+                >
+                  <Trash2Icon /> Delete
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
 }
 
 function HiddenArtifacts() {
@@ -706,6 +798,7 @@ function CoversPanel() {
 
 function AdminScreen() {
   const openCount = useQuery(api.admin.openReportCount) ?? 0
+  const unreadNotes = useQuery(api.admin.feedbackUnreadCount) ?? 0
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <div className="space-y-2">
@@ -718,6 +811,9 @@ function AdminScreen() {
           <TabsTrigger value="reports" className="rounded-full px-4">
             Reports {openCount > 0 && <Badge variant="secondary">{openCount}</Badge>}
           </TabsTrigger>
+          <TabsTrigger value="notes" className="rounded-full px-4">
+            Notes {unreadNotes > 0 && <Badge variant="secondary">{unreadNotes}</Badge>}
+          </TabsTrigger>
           <TabsTrigger value="hidden" className="rounded-full px-4">Hidden</TabsTrigger>
           <TabsTrigger value="categories" className="rounded-full px-4">Categories</TabsTrigger>
           <TabsTrigger value="people" className="rounded-full px-4">People</TabsTrigger>
@@ -728,6 +824,9 @@ function AdminScreen() {
         </TabsContent>
         <TabsContent value="reports" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
           <ReportsQueue />
+        </TabsContent>
+        <TabsContent value="notes" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
+          <Notes />
         </TabsContent>
         <TabsContent value="hidden" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
           <HiddenArtifacts />
