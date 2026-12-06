@@ -182,7 +182,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <div className="mt-[9px] h-16 rounded-t-[2rem] shadow-[0_0_0_3rem_var(--background)] md:mt-[21px] md:h-24 md:rounded-t-[2.75rem]" />
       </div>
-      <div className="min-h-[calc(100svh-1rem)] rounded-[2rem] bg-board md:min-h-[calc(100svh-2.5rem)] md:rounded-[2.75rem]">
+      {/* The same again along the bottom, under the pinned footer. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-2 bottom-0 z-30 h-10 overflow-hidden md:inset-x-5 md:h-16"
+      >
+        <div className="absolute inset-x-0 bottom-[9px] h-16 rounded-b-[2rem] shadow-[0_0_0_3rem_var(--background)] md:bottom-[21px] md:h-24 md:rounded-b-[2.75rem]" />
+      </div>
+      <div className="flex min-h-[calc(100svh-1rem)] flex-col rounded-[2rem] bg-board md:min-h-[calc(100svh-2.5rem)] md:rounded-[2.75rem]">
         <header className="sticky top-2 z-30 flex items-center gap-1 rounded-t-[2rem] bg-board/85 px-3 py-5 sm:gap-4 sm:px-5 backdrop-blur md:top-5 md:rounded-t-[2.75rem] md:px-12 md:py-7">
           <Link to="/" className="text-lg font-bold tracking-tight">
             ABSTRACTOR<span className="text-glow">.</span>
@@ -288,13 +295,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="min-w-0 px-5 pt-4 pb-16 md:px-12">{children}</main>
+        <main className="min-w-0 flex-1 px-5 pt-4 pb-16 md:px-12">{children}</main>
 
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-6 font-mono text-xs text-muted-foreground md:px-12">
-          <span>
+        {/* Pinned to the bottom of the screen, so the guide and contact links are always to hand. Kept slim
+            on phones. */}
+        <footer className="sticky bottom-2 z-30 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-b-[2rem] border-t bg-board/85 px-3 py-2 font-mono text-xs text-muted-foreground backdrop-blur sm:justify-between sm:px-5 sm:py-3 md:bottom-5 md:rounded-b-[2.75rem] md:px-12 md:py-4">
+          <span className="max-sm:hidden">
             ABSTRACTOR<span className="text-glow">.</span>
           </span>
-          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 sm:gap-x-4">
             <button type="button" className="hover:text-foreground" onClick={() => openGuide()}>
               App guide
             </button>
