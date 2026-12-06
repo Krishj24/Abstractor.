@@ -7,6 +7,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { ArtifactCard, Masonry, PersonAvatar, SectionHeading } from "@/components/gallery-bits"
 import { Skeleton } from "@/components/ui/skeleton"
 import { FollowButton } from "@/components/FollowButton"
+import { ShareButton } from "@/components/ShareButton"
 import { FollowListDialog, type FollowTab } from "@/components/FollowListDialog"
 import { useSession } from "@/components/session"
 import { relativeDate } from "@/lib/gallery"
@@ -80,7 +81,22 @@ export default function Profile() {
                 </button>
               </p>
             )}
-            {!isMe && person.status === "active" && <FollowButton handle={person.handle} name={person.name} />}
+            <div className="flex flex-wrap gap-2">
+              {!isMe && person.status === "active" && <FollowButton handle={person.handle} name={person.name} />}
+              {person.status === "active" && (
+                <ShareButton
+                  path={`/u/${person.handle}`}
+                  title={`${person.name} on Abstractor`}
+                  text={
+                    isMe
+                      ? overall
+                        ? `I'm #${overall} on the Abstractor creators chart. Here's what I've built:`
+                        : "Here's what I've built, on Abstractor:"
+                      : `${person.name} builds fun things. See them on Abstractor:`
+                  }
+                />
+              )}
+            </div>
             <div className="flex flex-wrap gap-2 pt-1">
               {links.map((l) => (
                 <Button key={l.label} variant="outline" size="sm" className="rounded-full" asChild>

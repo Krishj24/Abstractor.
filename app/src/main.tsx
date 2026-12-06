@@ -11,6 +11,7 @@ import { RETURN_TO_KEY } from "@/components/session"
 import { installGlobalErrorToasts } from "@/lib/errors"
 // Imported for its side effect: it must hear `beforeinstallprompt` before anything renders.
 import "@/lib/install"
+import { captureReferral } from "@/lib/referral"
 
 // Installable app: the service worker (public/sw.js) only caches the app's own build files.
 // Production only, so dev's hot reload never fights a cache.
@@ -21,6 +22,9 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
     })
   })
 }
+
+// Before the router strips anything: note where this visitor came from (first touch only).
+captureReferral()
 
 const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string)
 installGlobalErrorToasts()

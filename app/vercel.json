@@ -3,7 +3,31 @@
   "framework": "vite",
   "buildCommand": "npx convex deploy --cmd-url-env-var-name VITE_CONVEX_URL --cmd 'npm run build'",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!.*\\.).*)", "destination": "/index.html" }],
+  "rewrites": [
+    {
+      "source": "/a/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|facebookexternalhit|Facebot|WhatsApp|Discordbot|Slackbot|Slack-ImgProxy|LinkedInBot|TelegramBot|redditbot|SkypeUriPreview|Pinterestbot|Embedly|Mastodon|Bluesky|Cardyb|Iframely|vkShare|Applebot).*"
+        }
+      ],
+      "destination": "https://content-tern-330.convex.site/share/a/:id"
+    },
+    {
+      "source": "/u/:handle",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Twitterbot|facebookexternalhit|Facebot|WhatsApp|Discordbot|Slackbot|Slack-ImgProxy|LinkedInBot|TelegramBot|redditbot|SkypeUriPreview|Pinterestbot|Embedly|Mastodon|Bluesky|Cardyb|Iframely|vkShare|Applebot).*"
+        }
+      ],
+      "destination": "https://content-tern-330.convex.site/share/u/:handle"
+    },
+    { "source": "/((?!.*\\.).*)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

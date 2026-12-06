@@ -18,6 +18,7 @@ import type * as crons from "../crons.js";
 import type * as feed from "../feed.js";
 import type * as folders from "../folders.js";
 import type * as follows from "../follows.js";
+import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_cards from "../lib/cards.js";
 import type * as lib_folders from "../lib/folders.js";
@@ -33,6 +34,7 @@ import type * as reviews from "../reviews.js";
 import type * as saves from "../saves.js";
 import type * as search from "../search.js";
 import type * as seed from "../seed.js";
+import type * as share from "../share.js";
 import type * as taste from "../taste.js";
 import type * as visits from "../visits.js";
 
@@ -53,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   feed: typeof feed;
   folders: typeof folders;
   follows: typeof follows;
+  http: typeof http;
   "lib/auth": typeof lib_auth;
   "lib/cards": typeof lib_cards;
   "lib/folders": typeof lib_folders;
@@ -68,6 +71,7 @@ declare const fullApi: ApiFromModules<{
   saves: typeof saves;
   search: typeof search;
   seed: typeof seed;
+  share: typeof share;
   taste: typeof taste;
   visits: typeof visits;
 }>;

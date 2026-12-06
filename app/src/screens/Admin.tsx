@@ -457,6 +457,50 @@ const shortDay = (day: string) =>
 const signupConfig = { count: { label: "New members", color: "var(--chart-1)" } } satisfies ChartConfig
 const activityConfig = { visitors: { label: "Members active", color: "var(--chart-1)" } } satisfies ChartConfig
 
+/** The Monday "This week on Abstractor" post: top 5, creators tagged, ready to paste. */
+function ChartPostCard() {
+  const top = useQuery(api.admin.weeklyChartPost)
+  if (top === undefined) return null
+  const origin = window.location.origin
+  const text = [
+    "This week on Abstractor 🏆",
+    "",
+    ...top.map((t) => `${t.rank}. ${t.title} by ${t.xHandle ? `@${t.xHandle}` : t.creatorName}`),
+    "",
+    `Try them live: ${origin}/boards?ref=x-chart`,
+  ].join("\n")
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success("Chart post copied.")
+    } catch {
+      toast.error("Couldn't copy.")
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>This week's chart post</CardTitle>
+        <CardDescription>The overall weekly top 5, creators tagged where they've added their X handle.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {top.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No chart yet: the board job hasn't ranked anything.</p>
+        ) : (
+          <>
+            <pre className="rounded-2xl bg-muted p-4 font-mono text-xs whitespace-pre-wrap">{text}</pre>
+            <Button variant="outline" className="rounded-full" onClick={copy}>
+              Copy post
+            </Button>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function Overview() {
   const stats = useQuery(api.admin.stats)
   if (stats === undefined) return <Loading />
@@ -516,6 +560,35 @@ function Overview() {
           </CardContent>
         </Card>
       </div>
+
+      <ChartPostCard />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Where sign-ups came from</CardTitle>
+          <CardDescription>
+            Last 30 days, by first touch: a link's <span className="font-mono">?ref=</span> tag, else the referring site.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {stats.sources.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No sign-ups in the last 30 days.</p>
+          ) : (
+            <ul className="space-y-2">
+              {stats.sources.map((s) => {
+                const top = stats.sources[0].count
+                return (
+                  <li key={s.source} className="flex items-center gap-3 text-sm">
+                    <span className="w-28 shrink-0 truncate font-mono">{s.source}</span>
+                    <span className="h-2 rounded-full bg-[var(--chart-1)]" style={{ width: `${Math.max(4, (s.count / top) * 100)}%` }} />
+                    <span className="ml-auto tabular-nums text-muted-foreground">{s.count}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { api } from "../../convex/_generated/api"
 import { SignInDialog } from "@/components/SignInDialog"
 import { getDeviceId } from "@/lib/device"
+import { getReferral } from "@/lib/referral"
 import { toastError } from "@/lib/errors"
 
 // Who is using the app: the WorkOS session (auth) + their Convex profile (role, status).
@@ -53,7 +54,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (!isAuthenticated || !userId || ensured.current === userId) return
     ensured.current = userId
-    ensure()
+    ensure({ ref: getReferral() })
       // Then fold this device's signed-out taste into the person's.
       .then(() => claimDevice({ deviceId: getDeviceId() }))
       .catch((err) => {

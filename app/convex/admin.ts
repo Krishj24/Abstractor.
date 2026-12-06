@@ -3,6 +3,7 @@ import { v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx } from "./_generated/server"
 import { checkUpload, THUMB_MAX_BYTES } from "./artifacts"
+import { latestRuns } from "./boards"
 import { fail, requireOwner } from "./lib/auth"
 import { artifactCard, toCard } from "./lib/cards"
 import { folderColor, profileStatus, reportReason, role } from "./lib/validators"
@@ -574,6 +575,8 @@ export const stats = query({
         joinedAt: v.number(),
       })
     ),
+    /** Sign-ups in the last 30 days by first-touch source ("direct" when unknown), biggest first. */
+    sources: v.array(v.object({ source: v.string(), count: v.number() })),
     capped: v.boolean(),
   }),
   handler: async (ctx) => {
@@ -666,6 +669,17 @@ export const stats = query({
         avatarUrl: p.avatarUrl ?? null,
         joinedAt: p._creationTime,
       })),
+      sources: (() => {
+        const bySource = new Map<string, number>()
+        for (const p of profiles)
+          if (p._creationTime >= since(30)) {
+            const s = p.ref ?? "direct"
+            bySource.set(s, (bySource.get(s) ?? 0) + 1)
+          }
+        return [...bySource]
+          .map(([source, count]) => ({ source, count }))
+          .sort((a, b) => b.count - a.count)
+      })(),
       capped,
     }
   },
@@ -733,5 +747,59 @@ export const attachThumb = mutation({
     if (a.thumbStorageId) await ctx.storage.delete(a.thumbStorageId)
     await ctx.db.patch(a._id, patch)
     return null
+  },
+})
+
+// ── weekly chart post ──────────────────────────────────────────────────────
+
+/** Turn a stored X link ("@name", "name" or an x.com / twitter.com URL) into a bare handle. */
+function xHandle(raw: string | undefined) {
+  if (!raw) return null
+  const s = raw.trim().replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, "").replace(/^@/, "")
+  const handle = s.split(/[/?#]/)[0]
+  return /^[A-Za-z0-9_]{1,15}$/.test(handle) ? handle : null
+}
+
+/**
+ * Owner: this week's overall top 5, with each creator's X handle where they've set one, for the
+ * Monday "This week on Abstractor" post. Empty until the board job has run.
+ */
+export const weeklyChartPost = query({
+  args: {},
+  returns: v.array(
+    v.object({
+      rank: v.number(),
+      artifactId: v.id("artifacts"),
+      title: v.string(),
+      creatorName: v.string(),
+      xHandle: v.union(v.string(), v.null()),
+    })
+  ),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const { day } = await latestRuns(ctx)
+    if (!day) return []
+    const rows = await ctx.db
+      .query("boardSnapshots")
+      .withIndex("by_board_and_categoryId_and_day_and_rank", (q) =>
+        q.eq("board", "weekly").eq("categoryId", null).eq("day", day)
+      )
+      .take(20)
+    const out = []
+    for (const r of rows) {
+      if (out.length >= 5 || !r.artifactId) continue
+      const a = await ctx.db.get(r.artifactId)
+      if (!a || a.status !== "live") continue
+      const creator = await ctx.db.get(a.creatorId)
+      if (!creator || creator.status !== "active") continue
+      out.push({
+        rank: out.length + 1,
+        artifactId: a._id,
+        title: a.title,
+        creatorName: creator.name,
+        xHandle: xHandle(creator.links.x),
+      })
+    }
+    return out
   },
 })

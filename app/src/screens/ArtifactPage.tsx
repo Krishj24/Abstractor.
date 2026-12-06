@@ -48,6 +48,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { ArtifactCard, PersonAvatar, SectionHeading, Stars } from "@/components/gallery-bits"
 import { SaveButton } from "@/components/SaveButton"
+import { ShareButton } from "@/components/ShareButton"
+import { RankBadge } from "@/components/RankBadge"
 import { SendButton } from "@/components/SendButton"
 import { SignInWall } from "@/components/SignInWall"
 import { useSession } from "@/components/session"
@@ -436,6 +438,19 @@ export default function ArtifactPage() {
           <div className="flex items-center gap-2">
             {a.status === "live" && <SaveButton artifact={{ id: a._id, title: a.title }} />}
             {a.status === "live" && <SendButton artifact={{ id: a._id, title: a.title }} />}
+            {a.status === "live" && (
+              <ShareButton
+                path={`/a/${a._id}`}
+                title={a.title}
+                text={
+                  isMine
+                    ? stats?.weeklyRank
+                      ? `My ${a.title} is #${stats.weeklyRank} in ${a.category.name} on Abstractor this week. Try it live:`
+                      : `I put ${a.title} on Abstractor. Try it live:`
+                    : `${a.title} by ${a.creator.name}, on Abstractor:`
+                }
+              />
+            )}
             <Button variant="outline" className="rounded-full" onClick={() => navigate(`/drift?from=${a._id}`)}>
               <WindIcon /> Drift from here
             </Button>
@@ -523,6 +538,12 @@ export default function ArtifactPage() {
                 <dd className="mt-1 text-foreground">{stats?.weeklyRank ? `#${stats.weeklyRank}` : "—"} in {a.category.name}</dd>
               </div>
             </dl>
+            {isMine && a.status === "live" && (
+              <>
+                <Separator />
+                <RankBadge artifactId={a._id} />
+              </>
+            )}
           </CardContent>
         </Card>
       </section>

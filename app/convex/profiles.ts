@@ -129,6 +129,12 @@ export const owner = query({
   },
 })
 
+/** A source tag as the client sends it: short, lowercase, URL-safe; anything else is dropped. */
+const cleanRef = (raw: string | undefined) => {
+  const s = raw?.trim().toLowerCase().slice(0, 32)
+  return s && /^[a-z0-9_-]+$/.test(s) ? s : undefined
+}
+
 type WorkosUser = {
   email: string | null
   emailVerified: boolean
@@ -143,9 +149,9 @@ type WorkosUser = {
  * is set, falling back to whatever claims the access token carries.
  */
 export const ensure = action({
-  args: {},
+  args: { ref: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx) => {
+  handler: async (ctx, { ref }) => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) fail("UNAUTHENTICATED", "Sign in to do that.")
 
@@ -197,6 +203,7 @@ export const ensure = action({
       email: user.email,
       emailVerified: user.emailVerified,
       avatarUrl: user.profilePictureUrl,
+      ref: cleanRef(ref),
     })
     return null
   },
@@ -259,6 +266,8 @@ export const upsertViewer = internalMutation({
     email: v.union(v.string(), v.null()),
     emailVerified: v.boolean(),
     avatarUrl: v.union(v.string(), v.null()),
+    /** First-touch source, recorded on a new profile only. */
+    ref: v.optional(v.string()),
   },
   returns: v.id("profiles"),
   handler: async (ctx, args) => {
@@ -302,6 +311,7 @@ export const upsertViewer = internalMutation({
       links: {},
       role: isOwnerEmail ? "owner" : "member",
       status: "active",
+      ...(args.ref ? { ref: args.ref } : {}),
     })
     await ensureDefaultFolder(ctx, profileId)
     return profileId

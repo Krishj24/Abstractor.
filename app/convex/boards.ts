@@ -64,7 +64,7 @@ const boardRow = v.object({
   artifactCount: v.optional(v.number()),
 })
 
-async function latestRuns(ctx: QueryCtx) {
+export async function latestRuns(ctx: QueryCtx) {
   const run = await ctx.db.query("boardRuns").withIndex("by_day").order("desc").first()
   if (!run) return { day: null, prevDay: null }
   const prev = await ctx.db

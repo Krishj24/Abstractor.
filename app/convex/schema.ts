@@ -35,6 +35,8 @@ export default defineSchema({
     status: profileStatus,
     /** Colour moods, synced from the browser. Absent until someone sets one. */
     moods: v.optional(moods),
+    /** Where they first came from (a share link's ?ref=, or the referring site), set at sign-up. */
+    ref: v.optional(v.string()),
   })
     .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_handle", ["handle"])
