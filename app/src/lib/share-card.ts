@@ -247,11 +247,24 @@ function sticker(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: Theme
   ctx.textAlign = "center"
   ctx.textBaseline = "alphabetic"
   const big = s.big
-  fitFont(ctx, big, 800, HEADING, big.length > 3 ? 110 : 170, 70, R * 1.45)
-  ctx.fillText(big, 0, 28)
-  ctx.font = `600 29px ${MONO}`
-  const lines = wrap(ctx, s.small.toUpperCase(), R * 1.5, 2)
-  lines.forEach((l, i) => ctx.fillText(l, 0, 78 + i * 36))
+  // The caption can carry a long category name, so shrink it, then give it a third line, rather
+  // than cut it off. Measured first because three lines need the big text moved up to make room.
+  const caption = s.small.toUpperCase()
+  let size = 29
+  let lines: string[]
+  for (;;) {
+    ctx.font = `600 ${size}px ${MONO}`
+    lines = wrap(ctx, caption, R * 1.5, 3)
+    const fits = lines.length <= (size > 23 ? 2 : 3) && !lines[lines.length - 1]?.endsWith("…")
+    if (fits || size <= 18) break
+    size -= 1
+  }
+  const tall = lines.length > 2
+  const bigY = tall ? 6 : 28
+  fitFont(ctx, big, 800, HEADING, big.length > 3 ? 110 : tall ? 140 : 170, 70, R * 1.45)
+  ctx.fillText(big, 0, bigY)
+  ctx.font = `600 ${size}px ${MONO}`
+  lines.forEach((l, i) => ctx.fillText(l, 0, bigY + (tall ? 42 : 50) + i * (size + 7)))
   ctx.restore()
 }
 
@@ -379,7 +392,9 @@ export async function drawCard(input: CardInput, themeKey: ThemeKey): Promise<HT
     ctx.fillText(s.label.toUpperCase(), x, statsY)
     ctx.fillStyle = t.ink
     fitFont(ctx, s.value, 700, SANS, 104, 36, col - 24, true)
-    ctx.fillText(s.value, x, statsY + 112)
+    // A value still too wide at the smallest size ("#1 Finance & markets") goes onto two lines.
+    if (ctx.measureText(s.value).width <= col - 24) ctx.fillText(s.value, x, statsY + 112)
+    else wrap(ctx, s.value, col - 24, 2).forEach((l, j) => ctx.fillText(l, x, statsY + 62 + j * 46))
   })
 
   // Footer: where to find it.
