@@ -193,7 +193,10 @@ function Bubble({
     >
       {p === undefined ? null : p === null ? (
         <p className="rounded-2xl border border-dashed px-3.5 py-2 text-xs text-muted-foreground italic">
-          Sent before this device was set up, so it can't be opened here.
+          Sent before this device was set up, so it can't be opened here.{" "}
+          <Link to="/settings#chat-backup" className="underline">
+            Restore from backup
+          </Link>
         </p>
       ) : (
         <>

@@ -22,6 +22,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
+import { ChatBackupCard } from "@/components/ChatBackupCard"
 import { PersonAvatar } from "@/components/gallery-bits"
 import { type Viewer, useSession } from "@/components/session"
 import { run } from "@/lib/errors"
@@ -406,6 +407,8 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      <ChatBackupCard />
 
       <InstallCard />
     </div>

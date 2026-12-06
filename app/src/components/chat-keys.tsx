@@ -7,8 +7,12 @@ import { api } from "../../convex/_generated/api"
 // Chat just works: the first time a signed-in person opens the app on a browser, it makes
 // that browser's key and registers the public half. No setup, no passphrase.
 
-type Ctx = { keys: DeviceKeys | null }
-const ChatKeysContext = React.createContext<Ctx>({ keys: null })
+type Ctx = {
+  keys: DeviceKeys | null
+  /** Make `keys` this browser's chat identity (used when restoring a backup). */
+  adopt: (keys: DeviceKeys) => Promise<void>
+}
+const ChatKeysContext = React.createContext<Ctx>({ keys: null, adopt: async () => {} })
 
 export function ChatKeysProvider({ children }: { children: React.ReactNode }) {
   const { viewer } = useSession()
@@ -42,10 +46,25 @@ export function ChatKeysProvider({ children }: { children: React.ReactNode }) {
   }, [id, register])
 
   const keys = mine && mine.id === id ? mine.keys : null
-  return <ChatKeysContext.Provider value={{ keys }}>{children}</ChatKeysContext.Provider>
+  const adopt = React.useCallback(
+    async (next: DeviceKeys) => {
+      if (!id) return
+      await saveLocal(id, next)
+      await register({ deviceId: next.deviceId, publicKey: next.publicKey })
+      setMine({ id, keys: next })
+    },
+    [id, register]
+  )
+  const value = React.useMemo(() => ({ keys, adopt }), [keys, adopt])
+  return <ChatKeysContext.Provider value={value}>{children}</ChatKeysContext.Provider>
 }
 
 /** This browser's chat keys, or null until they're ready (a moment after sign-in). */
 export function useChatKeys() {
   return React.useContext(ChatKeysContext).keys
+}
+
+/** Swap this browser's chat identity (after restoring a backup). */
+export function useAdoptChatKeys() {
+  return React.useContext(ChatKeysContext).adopt
 }

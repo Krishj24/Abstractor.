@@ -24,11 +24,17 @@ const buf = (s: string) => fromB64(s) as BufferSource
 export type DeviceKeys = { deviceId: string; privateKey: CryptoKey; publicKey: string }
 export type Target = { deviceId: string; publicKey: string }
 export type Payload = { note: string; artifactId?: string }
+export type Envelope = {
+  iv: string
+  key: string
+  /** Set when the key was re-wrapped later for the backup key: derive from this public key, not senderPub. */
+  fromPub?: string
+}
 export type Sealed = {
   senderPub: string
   iv: string
   ciphertext: string
-  envelope: { iv: string; key: string } | null
+  envelope: Envelope | null
 }
 
 export async function createDeviceKeys(): Promise<DeviceKeys> {
@@ -67,19 +73,101 @@ export async function seal(me: DeviceKeys, targets: Target[], payload: Payload) 
   return { senderPub: me.publicKey, iv: toB64(iv), ciphertext: toB64(ciphertext), envelopes }
 }
 
-/** The payload, or null if this device can't open it (sent before it was set up, or damaged). */
-export async function open(me: DeviceKeys, m: Sealed): Promise<Payload | null> {
+/** The message's content key (raw), or null if this device can't unwrap it. */
+export async function openContentKey(me: DeviceKeys, m: Sealed): Promise<Uint8Array | null> {
   if (!m.envelope) return null
   try {
     const raw = await crypto.subtle.decrypt(
       { name: "AES-GCM", iv: buf(m.envelope.iv) },
-      await wrapKey(me.privateKey, m.senderPub),
+      await wrapKey(me.privateKey, m.envelope.fromPub ?? m.senderPub),
       buf(m.envelope.key)
     )
-    const content = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"])
+    return new Uint8Array(raw)
+  } catch {
+    return null
+  }
+}
+
+/** The payload, or null if this device can't open it (sent before it was set up, or damaged). */
+export async function open(me: DeviceKeys, m: Sealed): Promise<Payload | null> {
+  const raw = await openContentKey(me, m)
+  if (!raw) return null
+  try {
+    const content = await crypto.subtle.importKey("raw", raw as BufferSource, "AES-GCM", false, ["decrypt"])
     const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf(m.iv) }, content, buf(m.ciphertext))
     const p = JSON.parse(dec.decode(pt)) as Payload
     return typeof p.note === "string" ? p : null
+  } catch {
+    return null
+  }
+}
+
+/** Wrap an already-opened message key for another device (the backup key), from this device. */
+export async function rewrapContentKey(me: DeviceKeys, raw: Uint8Array, target: Target) {
+  const eiv = crypto.getRandomValues(new Uint8Array(12))
+  const key = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: eiv },
+    await wrapKey(me.privateKey, target.publicKey),
+    raw as BufferSource
+  )
+  return { iv: toB64(eiv), key: toB64(key), fromPub: me.publicKey }
+}
+
+// ─── Backup: a recovery key wrapped with a passphrase ───
+//
+// The recovery key is an ordinary chat device whose private half is exportable once, at
+// creation. It's encrypted with AES-GCM under a key stretched from the passphrase (PBKDF2),
+// and only that wrapped copy goes to the server. Forget the passphrase and it can't be opened.
+
+const ITERATIONS = 600_000
+
+async function passphraseKey(pass: string, salt: Uint8Array, iterations: number) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"])
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  )
+}
+
+export type WrappedBackup = {
+  deviceId: string
+  publicKey: string
+  wrappedKey: string
+  salt: string
+  iv: string
+  iterations: number
+}
+
+/** Make a fresh recovery key and wrap it with `passphrase`. */
+export async function createBackup(passphrase: string): Promise<WrappedBackup> {
+  const pair = await crypto.subtle.generateKey(CURVE, true, ["deriveBits"])
+  const publicKey = toB64(await crypto.subtle.exportKey("raw", pair.publicKey))
+  const pkcs8 = await crypto.subtle.exportKey("pkcs8", pair.privateKey)
+  const deviceId = "rk-" + toB64(crypto.getRandomValues(new Uint8Array(12))).replace(/\+/g, "-").replace(/\//g, "_")
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const wrapped = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    await passphraseKey(passphrase, salt, ITERATIONS),
+    pkcs8
+  )
+  return { deviceId, publicKey, wrappedKey: toB64(wrapped), salt: toB64(salt), iv: toB64(iv), iterations: ITERATIONS }
+}
+
+/** The recovery key as this browser's own device keys, or null if the passphrase is wrong. */
+export async function unwrapBackup(b: WrappedBackup, passphrase: string): Promise<DeviceKeys | null> {
+  try {
+    const pkcs8 = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: buf(b.iv) },
+      await passphraseKey(passphrase, fromB64(b.salt), b.iterations),
+      buf(b.wrappedKey)
+    )
+    // Non-extractable from here on, like any other device key.
+    const privateKey = await crypto.subtle.importKey("pkcs8", pkcs8, CURVE, false, ["deriveBits"])
+    return { deviceId: b.deviceId, privateKey, publicKey: b.publicKey }
   } catch {
     return null
   }

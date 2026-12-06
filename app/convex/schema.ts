@@ -270,9 +270,29 @@ export default defineSchema({
     /** ECDH P-256 public key, raw, base64. */
     publicKey: v.string(),
     lastSeenAt: v.number(),
+    /** The backup key (see chatBackups): never pruned, and restored on a new browser. */
+    recovery: v.optional(v.boolean()),
   })
     .index("by_profileId", ["profileId"])
     .index("by_profileId_and_deviceId", ["profileId", "deviceId"]),
+
+  /**
+   * A person's chat backup: a recovery key whose private half is wrapped (encrypted) with a
+   * passphrase in the browser. The server holds only the wrapped copy, so it can't open it.
+   * The matching public key is a chatDevices row with `recovery: true`, so every message
+   * sent after the backup is turned on is sealed to it too, and a new browser can restore it.
+   */
+  chatBackups: defineTable({
+    profileId: v.id("profiles"),
+    deviceId: v.string(),
+    publicKey: v.string(),
+    /** PKCS8 private key, AES-GCM sealed under a PBKDF2 key from the passphrase. */
+    wrappedKey: v.string(),
+    salt: v.string(),
+    iv: v.string(),
+    iterations: v.number(),
+    updatedAt: v.number(),
+  }).index("by_profileId", ["profileId"]),
 
   /** One chat thread per pair of connected people. userA is the lower id string. */
   chatThreads: defineTable({
@@ -301,7 +321,15 @@ export default defineSchema({
     senderPub: v.string(),
     iv: v.string(),
     ciphertext: v.string(),
-    envelopes: v.array(v.object({ deviceId: v.string(), iv: v.string(), key: v.string() })),
+    envelopes: v.array(
+      v.object({
+        deviceId: v.string(),
+        iv: v.string(),
+        key: v.string(),
+        /** Set when the key was re-wrapped later (for the backup key) by a device with this public key. */
+        fromPub: v.optional(v.string()),
+      })
+    ),
   })
     .index("by_threadId", ["threadId"])
     // For the per-person send rate limit.

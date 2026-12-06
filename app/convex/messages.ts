@@ -31,7 +31,10 @@ const sealedShape = v.object({
   iv: v.string(),
   ciphertext: v.string(),
   /** Null when the message was sent before this device was set up. */
-  envelope: v.union(v.object({ iv: v.string(), key: v.string() }), v.null()),
+  envelope: v.union(
+    v.object({ iv: v.string(), key: v.string(), fromPub: v.optional(v.string()) }),
+    v.null()
+  ),
 })
 
 const envelopeInput = v.object({ deviceId: v.string(), iv: v.string(), key: v.string() })
@@ -42,7 +45,7 @@ function sealedFor(m: Doc<"chatMessages">, deviceId: string) {
     senderPub: m.senderPub,
     iv: m.iv,
     ciphertext: m.ciphertext,
-    envelope: e ? { iv: e.iv, key: e.key } : null,
+    envelope: e ? { iv: e.iv, key: e.key, ...(e.fromPub ? { fromPub: e.fromPub } : {}) } : null,
   }
 }
 
@@ -294,5 +297,42 @@ export const markRead = mutation({
     if (!t || readAtOf(t, me._id) >= t.lastMessageAt) return null
     await ctx.db.patch(t._id, t.userA === me._id ? { readAtA: Date.now() } : { readAtB: Date.now() })
     return null
+  },
+})
+
+/**
+ * Member: after turning on chat backup, add the backup key's envelope to messages I could
+ * already read, so older history is restorable too. Only my own thread messages, only for my
+ * own backup key, and only where it isn't there yet.
+ */
+export const addRecoveryEnvelopes = mutation({
+  args: {
+    items: v.array(
+      v.object({ messageId: v.id("chatMessages"), iv: v.string(), key: v.string(), fromPub: v.string() })
+    ),
+  },
+  returns: v.number(),
+  handler: async (ctx, { items }) => {
+    const me = await requireMember(ctx)
+    if (items.length > 100) fail("INVALID", "Too many at once.")
+    const backup = await ctx.db
+      .query("chatBackups")
+      .withIndex("by_profileId", (q) => q.eq("profileId", me._id))
+      .unique()
+    if (!backup) fail("INVALID", "Turn on chat backup first.")
+    let added = 0
+    for (const it of items) {
+      if (it.iv.length > 40 || it.key.length > 200 || it.fromPub.length > 200) fail("INVALID", "Bad key.")
+      const m = await ctx.db.get(it.messageId)
+      if (!m) continue
+      const t = await ctx.db.get(m.threadId)
+      if (!t || (t.userA !== me._id && t.userB !== me._id)) continue
+      if (m.envelopes.some((e) => e.deviceId === backup.deviceId)) continue
+      await ctx.db.patch(m._id, {
+        envelopes: [...m.envelopes, { deviceId: backup.deviceId, iv: it.iv, key: it.key, fromPub: it.fromPub }],
+      })
+      added++
+    }
+    return added
   },
 })
