@@ -10,7 +10,9 @@ import { markChatNoticesRead, notify } from "./notifications"
 // The server can see who messaged whom and when, but not what was said or shared.
 
 const CIPHER_MAX = 4000
-const THREAD_MAX = 200
+/** Messages loaded per page of a thread; the client asks for more as you scroll back. */
+const THREAD_PAGE = 100
+const THREAD_MAX = 2000
 const INBOX_MAX = 50
 /** Most messages one person can send per minute, across all their chats. */
 const SENDS_PER_MINUTE = 30
@@ -226,10 +228,12 @@ export const unreadCount = query({
 
 /** Members: the encrypted messages with one person (oldest first), as this device sees them. */
 export const thread = query({
-  args: { handle: v.string(), deviceId: v.string() },
+  args: { handle: v.string(), deviceId: v.string(), limit: v.optional(v.number()) },
   returns: v.union(
     v.object({
       person: personShape,
+      /** There are older messages than the ones returned. */
+      hasMore: v.boolean(),
       connected: v.boolean(),
       /** They have at least one device that can read messages. */
       canReceive: v.boolean(),
@@ -244,9 +248,10 @@ export const thread = query({
     }),
     v.null()
   ),
-  handler: async (ctx, { handle, deviceId }) => {
+  handler: async (ctx, { handle, deviceId, limit }) => {
     const me = await getActiveMember(ctx)
     if (!me) return null
+    const take = Math.min(Math.max(Math.floor(Number.isFinite(limit) ? limit! : THREAD_PAGE), 1), THREAD_MAX)
     const them = await profileByHandle(ctx, handle)
     if (!them || them._id === me._id) return null
     const [t, connected, theirDevices] = await Promise.all([
@@ -259,13 +264,14 @@ export const thread = query({
           .query("chatMessages")
           .withIndex("by_threadId", (q) => q.eq("threadId", t._id))
           .order("desc")
-          .take(THREAD_MAX)
+          .take(take + 1)
       : []
     return {
       person: toPerson(them),
+      hasMore: rows.length > take,
       connected,
       canReceive: theirDevices.length > 0,
-      messages: rows.reverse().map((m) => ({
+      messages: rows.slice(0, take).reverse().map((m) => ({
         _id: m._id,
         sentAt: m._creationTime,
         fromMe: m.senderId === me._id,

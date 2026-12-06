@@ -218,9 +218,13 @@ function Bubble({
 }
 
 function Thread({ handle, keys }: { handle: string; keys: Keys }) {
+  // The newest page of the chat; "Show earlier messages" widens it, so the whole history
+  // stays reachable.
+  const [limit, setLimit] = React.useState(100)
   const thread = useQuery(api.messages.thread, {
     handle,
     deviceId: keys.deviceId,
+    limit,
   })
   const convex = useConvex()
   const send = useMutation(api.messages.send)
@@ -228,12 +232,13 @@ function Thread({ handle, keys }: { handle: string; keys: Keys }) {
   const [note, setNote] = React.useState("")
   const [busy, setBusy] = React.useState(false)
   const endRef = React.useRef<HTMLDivElement>(null)
-  const count = thread?.messages.length ?? 0
+  // Changes only when a message arrives at the end, not when earlier ones are loaded above.
+  const lastId = thread?.messages.at(-1)?._id
 
   React.useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" })
-    if (count > 0) void markRead({ handle })
-  }, [count, handle, markRead])
+    if (lastId) void markRead({ handle })
+  }, [lastId, handle, markRead])
 
   if (thread === undefined) return <Skeleton className="h-96 rounded-3xl" />
   if (thread === null)
@@ -290,6 +295,18 @@ function Thread({ handle, keys }: { handle: string; keys: Keys }) {
         </div>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
+        {thread.hasMore && (
+          <div className="flex justify-center">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="rounded-full"
+              onClick={() => setLimit((l) => l + 100)}
+            >
+              Show earlier messages
+            </Button>
+          </div>
+        )}
         {thread.messages.length === 0 && (
           <p className="py-10 text-center text-sm text-muted-foreground">
             Say hi, or send them something from an artifact page.

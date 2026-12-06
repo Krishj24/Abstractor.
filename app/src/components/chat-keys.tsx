@@ -20,6 +20,10 @@ export function ChatKeysProvider({ children }: { children: React.ReactNode }) {
     if (!id) return
     let live = true
     void (async () => {
+      // Ask the browser to keep this key for good. Without it the browser may clear site storage
+      // when it's short on space (or after a week unused on Safari), and older messages
+      // could no longer be opened on this device.
+      void navigator.storage?.persist?.().catch(() => {})
       let keys = await loadLocal(id)
       if (!keys) {
         keys = await createDeviceKeys()
