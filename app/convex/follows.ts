@@ -2,6 +2,7 @@ import { v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { fail, getActiveMember, requireMember } from "./lib/auth"
+import { notify } from "./notifications"
 
 // Follow = one-way. Connected = both people follow each other. Only connected people can
 // message each other (keeps chat free of cold spam).
@@ -67,8 +68,10 @@ export const follow = mutation({
     const them = await byHandle(ctx, handle)
     if (!them || them.status !== "active") fail("NOT_FOUND", "No one here by that name.")
     if (them._id === me._id) fail("INVALID", "You can't follow yourself.")
-    if (!(await isFollowing(ctx, me._id, them._id)))
+    if (!(await isFollowing(ctx, me._id, them._id))) {
       await ctx.db.insert("follows", { followerId: me._id, followeeId: them._id })
+      await notify(ctx, { recipientId: them._id, actorId: me._id, kind: "follow" })
+    }
     return null
   },
 })
@@ -153,5 +156,78 @@ export const connections = query({
       })
     )
     return out.filter((p) => p !== null).sort((a, b) => a.name.localeCompare(b.name))
+  },
+})
+
+const listedShape = v.object({
+  _id: v.id("profiles"),
+  handle: v.string(),
+  name: v.string(),
+  hue: v.number(),
+  avatarUrl: v.union(v.string(), v.null()),
+  /** I follow them (so the list can offer Unfollow instead of Follow). */
+  iFollow: v.boolean(),
+  /** They follow me. */
+  followsMe: v.boolean(),
+  isMe: v.boolean(),
+})
+
+/** Turn follow rows into people (active ones only), each marked with how they relate to `me`. */
+async function listed(ctx: QueryCtx, me: Doc<"profiles">, ids: Id<"profiles">[]) {
+  const people = await Promise.all(
+    ids.map(async (id) => {
+      const p = await ctx.db.get(id)
+      if (!p || p.status !== "active") return null
+      const isMe = p._id === me._id
+      const [mine, theirs] = isMe
+        ? [null, null]
+        : await Promise.all([isFollowing(ctx, me._id, p._id), isFollowing(ctx, p._id, me._id)])
+      return { ...toPerson(p), iFollow: !!mine, followsMe: !!theirs, isMe }
+    })
+  )
+  return people.filter((p) => p !== null)
+}
+
+/** Members: the people who follow `handle`, newest first. */
+export const followers = query({
+  args: { handle: v.string() },
+  returns: v.array(listedShape),
+  handler: async (ctx, { handle }) => {
+    const me = await getActiveMember(ctx)
+    if (!me) return []
+    const them = await byHandle(ctx, handle)
+    if (!them) return []
+    const rows = await ctx.db
+      .query("follows")
+      .withIndex("by_followeeId", (q) => q.eq("followeeId", them._id))
+      .order("desc")
+      .take(LIST_MAX)
+    return await listed(
+      ctx,
+      me,
+      rows.map((r) => r.followerId)
+    )
+  },
+})
+
+/** Members: the people `handle` follows, newest first. */
+export const following = query({
+  args: { handle: v.string() },
+  returns: v.array(listedShape),
+  handler: async (ctx, { handle }) => {
+    const me = await getActiveMember(ctx)
+    if (!me) return []
+    const them = await byHandle(ctx, handle)
+    if (!them) return []
+    const rows = await ctx.db
+      .query("follows")
+      .withIndex("by_followerId_and_followeeId", (q) => q.eq("followerId", them._id))
+      .order("desc")
+      .take(LIST_MAX)
+    return await listed(
+      ctx,
+      me,
+      rows.map((r) => r.followeeId)
+    )
   },
 })

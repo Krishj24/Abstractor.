@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { areConnected, toPerson } from "./follows"
 import { fail, getActiveMember, requireMember } from "./lib/auth"
+import { markChatNoticesRead, notify } from "./notifications"
 
 // Chat between connected people, end-to-end encrypted. The server stores ciphertext only:
 // the note and any shared artifact are sealed in the browser (see src/lib/chat-crypto.ts).
@@ -11,6 +12,8 @@ import { fail, getActiveMember, requireMember } from "./lib/auth"
 const CIPHER_MAX = 4000
 const THREAD_MAX = 200
 const INBOX_MAX = 50
+/** Most messages one person can send per minute, across all their chats. */
+const SENDS_PER_MINUTE = 30
 
 const personShape = v.object({
   _id: v.id("profiles"),
@@ -81,6 +84,11 @@ export const send = mutation({
     iv: v.string(),
     ciphertext: v.string(),
     envelopes: v.array(envelopeInput),
+    /**
+     * Set when the message shares an artifact. The note and the card both live in the sealed
+     * payload; this only lets the server check the artifact is live and tell the recipient.
+     */
+    artifactId: v.optional(v.id("artifacts")),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -92,6 +100,16 @@ export const send = mutation({
       fail("FORBIDDEN", "You can message people once you both follow each other.")
     if (!args.ciphertext || args.ciphertext.length > CIPHER_MAX)
       fail("INVALID", "That message is too long.")
+    if (args.artifactId) {
+      const shared = await ctx.db.get(args.artifactId)
+      if (!shared || shared.status !== "live") fail("INVALID", "Only live artifacts can be shared.")
+    }
+    const recent = await ctx.db
+      .query("chatMessages")
+      .withIndex("by_senderId", (q) => q.eq("senderId", me._id).gt("_creationTime", Date.now() - 60_000))
+      .take(SENDS_PER_MINUTE)
+    if (recent.length >= SENDS_PER_MINUTE)
+      fail("INVALID", "You're sending a lot of messages. Give it a minute.")
 
     const [mine, theirs] = await Promise.all([deviceIds(ctx, me._id), deviceIds(ctx, them._id)])
     if (theirs.length === 0) fail("INVALID", `${them.name} hasn't opened chat yet.`)
@@ -130,6 +148,12 @@ export const send = mutation({
       lastSenderId: me._id,
       lastMessageId: messageId,
       ...(t.userA === me._id ? { readAtA: now } : { readAtB: now }),
+    })
+    await notify(ctx, {
+      recipientId: them._id,
+      actorId: me._id,
+      kind: args.artifactId ? "share" : "message",
+      artifactId: args.artifactId,
     })
     return null
   },
@@ -260,6 +284,7 @@ export const markRead = mutation({
     const them = await profileByHandle(ctx, handle)
     if (!them) return null
     const t = await findThread(ctx, me._id, them._id)
+    await markChatNoticesRead(ctx, me._id, them._id)
     if (!t || readAtOf(t, me._id) >= t.lastMessageAt) return null
     await ctx.db.patch(t._id, t.userA === me._id ? { readAtA: Date.now() } : { readAtB: Date.now() })
     return null

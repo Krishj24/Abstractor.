@@ -97,3 +97,10 @@ export const moods = v.object({
   active: v.union(moodState, v.null()),
   saved: v.array(savedMood),
 })
+
+export const notificationKind = v.union(
+  v.literal("follow"),
+  v.literal("message"),
+  v.literal("share")
+)
+export type NotificationKind = Infer<typeof notificationKind>

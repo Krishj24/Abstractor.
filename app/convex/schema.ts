@@ -9,6 +9,7 @@ import {
   moods,
   profileStatus,
   reportReason,
+  notificationKind,
   reportStatus,
   role,
 } from "./lib/validators"
@@ -301,5 +302,33 @@ export default defineSchema({
     iv: v.string(),
     ciphertext: v.string(),
     envelopes: v.array(v.object({ deviceId: v.string(), iv: v.string(), key: v.string() })),
-  }).index("by_threadId", ["threadId"]),
+  })
+    .index("by_threadId", ["threadId"])
+    // For the per-person send rate limit.
+    .index("by_senderId", ["senderId"]),
+
+  /**
+   * What a member sees under the bell: someone followed them, sent them a message, or shared an
+   * artifact with them. Message notices from one person are folded into one row (`count`) until
+   * they're read. Never holds message text: chat is end-to-end encrypted.
+   */
+  notifications: defineTable({
+    recipientId: v.id("profiles"),
+    actorId: v.id("profiles"),
+    kind: notificationKind,
+    /** Set for "share": the live artifact that was shared. */
+    artifactId: v.optional(v.id("artifacts")),
+    /** How many messages are folded into this row (always 1 for follow/share). */
+    count: v.number(),
+    read: v.boolean(),
+    /** When the latest thing folded into this row happened. Orders the list. */
+    updatedAt: v.number(),
+  })
+    .index("by_recipientId_and_updatedAt", ["recipientId", "updatedAt"])
+    .index("by_recipientId_and_read", ["recipientId", "read"])
+    .index("by_recipientId_and_actorId_and_kind", [
+      "recipientId",
+      "actorId",
+      "kind",
+    ]),
 })
