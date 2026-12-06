@@ -7,7 +7,7 @@ import { Carousel, type CarouselApi, CarouselContent, CarouselItem } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { SLIDES, type Go } from "@/components/guide-slides"
 import { useSession } from "@/components/session"
-import { GuideContext, type GuideSlide } from "@/lib/guide"
+import { GuideContext, markGuideSeen, type GuideSlide } from "@/lib/guide"
 import { cn } from "@/lib/utils"
 
 /**
@@ -26,6 +26,10 @@ export function GuideProvider({ children }: { children: React.ReactNode }) {
   }
 
   const open = React.useCallback((to: GuideSlide = "start") => setSlide(to), [])
+
+  React.useEffect(() => {
+    if (slide !== null) markGuideSeen()
+  }, [slide])
 
   return (
     <GuideContext.Provider value={open}>

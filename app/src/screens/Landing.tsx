@@ -12,7 +12,7 @@ import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
 import { shuffle } from "@/lib/gallery"
-import { useGuide } from "@/lib/guide"
+import { hasSeenGuide, useGuide } from "@/lib/guide"
 import { api } from "../../convex/_generated/api"
 import type { Doc } from "../../convex/_generated/dataModel"
 
@@ -135,6 +135,16 @@ export default function Landing() {
   const reduceMotion = useReducedMotion()
   const backdropScale = useTransform(depth, (d) => (reduceMotion ? 1 : 1 - d * (1 - DEPTH_SCALE)))
   const backdropBlur = useTransform(depth, (d) => (d < 0.01 ? "none" : `blur(${(d * DEPTH_BLUR).toFixed(2)}px)`))
+
+  // First visit: let the front page land, then offer the guide.
+  React.useEffect(() => {
+    if (hasSeenGuide()) return
+    const timer = window.setTimeout(() => {
+      // Not if they've already left, or opened something of their own (sign-in, the colour picker).
+      if (window.location.pathname === "/" && !document.querySelector('[role="dialog"]')) openGuide()
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [openGuide])
 
   // The gallery is open to everyone: signing in is only asked for when someone posts, saves,
   // reviews or reports.
