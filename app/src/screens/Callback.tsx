@@ -21,7 +21,7 @@ export default function Callback() {
   }, [isLoading, navigate])
 
   return (
-    <div className="flex h-svh items-center justify-center font-mono text-xs tracking-widest text-muted-foreground">
+    <div className="on-room flex h-svh items-center justify-center font-mono text-xs tracking-widest text-muted-foreground">
       SIGNING YOU IN…
     </div>
   )

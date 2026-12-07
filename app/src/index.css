@@ -69,6 +69,7 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --color-board: var(--board);
+  --color-room: var(--room);
   --color-ink: #1D120E;
   --color-paper: #F3E5C2;
   --color-rise: var(--rise);
@@ -123,6 +124,10 @@
 }
 
 :root {
+  /* The room and the words on it. A mood may set these apart from the rest. */
+  --room: var(--background);
+  --room-foreground: var(--foreground);
+  --room-muted-foreground: var(--muted-foreground);
   --background: #BFAD8F;
   --board: #F3E5C2;
   --foreground: #1D120E;
@@ -231,7 +236,30 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-room text-foreground antialiased;
+  }
+  /* Pages where words sit straight on the room: front page, Drift, sign-in. */
+  .on-room {
+    background-color: var(--room);
+    color: var(--foreground);
+  }
+  /* When the room needs its own text colour, everything on those pages is built from the pair.
+     Popups render outside these pages, so they keep the board's colours. */
+  html[data-room="own"] .on-room {
+    --background: var(--room);
+    --foreground: var(--room-foreground);
+    --muted-foreground: var(--room-muted-foreground);
+    --card: color-mix(in srgb, var(--room-foreground) 5%, var(--room));
+    --card-foreground: var(--room-foreground);
+    --muted: color-mix(in srgb, var(--room-foreground) 8%, var(--room));
+    --accent: color-mix(in srgb, var(--room-foreground) 11%, var(--room));
+    --accent-foreground: var(--room-foreground);
+    --secondary: color-mix(in srgb, var(--room-foreground) 12%, var(--room));
+    --secondary-foreground: var(--room-foreground);
+    --primary: var(--room-foreground);
+    --primary-foreground: var(--room);
+    --border: color-mix(in srgb, var(--room-foreground) 14%, transparent);
+    --input: color-mix(in srgb, var(--room-foreground) 18%, transparent);
   }
   html {
     @apply font-sans;

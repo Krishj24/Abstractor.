@@ -420,7 +420,7 @@ export const setMoods = mutation({
       return null
     }
     const colours = (s: (typeof next.saved)[number]["state"] | null) =>
-      s === null ? [] : s.mode === "mood" ? [s.color] : [s.room, s.board, s.card, s.ink, s.accent]
+      s === null ? [] : s.mode === "mood" ? [s.color] : [s.room, s.board, s.card, s.ink, s.accent, s.roomInk ?? s.ink]
     const all = [next.active, ...next.saved.map((m) => m.state)].flatMap(colours)
     if (!all.every((c) => HEX_RE.test(c))) fail("INVALID", "Those colours aren't valid.")
     if (next.saved.length > MOODS_MAX)

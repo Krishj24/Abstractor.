@@ -159,6 +159,8 @@ export function ThemeProvider({
   // A mood paints inline variables over whichever theme is active; no mood, the theme rules.
   React.useLayoutEffect(() => {
     if (mood) {
+      // Re-save so the copy index.html paints from matches the current colour rules.
+      saveMood(mood)
       paintMood(buildFromState(mood))
       return
     }

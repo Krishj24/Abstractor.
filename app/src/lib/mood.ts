@@ -2,14 +2,17 @@
 //
 // Two ways in, one engine:
 //   - "mood"   one colour -> every surface is derived from it, ink picked for contrast.
-//   - "custom" five colours (room, board, cards, text, accent), set by hand, contrast reported.
+//   - "custom" five colours (room, board, cards, text, accent), set by hand, contrast reported,
+//                plus an optional sixth for the words that sit straight on the room.
 // Both end up as the same CSS variables, set inline on <html>, which beat :root / .dark.
 
 export type Rgb = [number, number, number]
 
 export type Inputs = {
-  /** The frame around the board. */
+  /** The frame around the board. Always painted exactly as picked. */
   room: string
+  /** Words that sit straight on the room (front page, Drift, sign-in). Unset: chosen to read well. */
+  roomInk?: string
   /** The big surface everything sits on. */
   board: string
   /** Cards, tiles. */
@@ -24,7 +27,8 @@ export type MoodState =
   | { mode: "mood"; color: string }
   | ({ mode: "custom" } & Inputs)
 
-export type Built = { dark: boolean; vars: Record<string, string> }
+/** `ownRoom`: the room needs different colours on it than the board does (see .on-room in index.css). */
+export type Built = { dark: boolean; ownRoom: boolean; vars: Record<string, string> }
 
 export const MOOD_KEY = "mood"
 /** The computed variables, so index.html can paint them before any JS bundle loads. */
@@ -153,6 +157,7 @@ const css = (rgb: Rgb, alpha?: number) => {
 
 /** Every variable we set. Clearing a mood removes exactly these. */
 export const MOOD_VARS = [
+  "--room", "--room-foreground", "--room-muted-foreground",
   "--background", "--board", "--foreground", "--card", "--card-foreground", "--popover", "--popover-foreground",
   "--primary", "--primary-foreground", "--secondary", "--secondary-foreground", "--muted", "--muted-foreground",
   "--accent", "--accent-foreground", "--destructive", "--border", "--input", "--ring", "--rise", "--fall", "--glow", "--glow-foreground",
@@ -160,7 +165,21 @@ export const MOOD_VARS = [
   "--sidebar-accent-foreground", "--sidebar-border", "--sidebar-ring",
 ] as const
 
-/** From five colours to the full set of variables. */
+/**
+ * The text colour used on the room: the hand-picked one if there is one. Otherwise the main text,
+ * or the board colour when that reads and the main text doesn't, or failing both a nudged shade.
+ */
+export function roomTextFor({ room, board, ink, roomInk }: Inputs): string {
+  if (roomInk) return roomInk
+  const surface = parseHex(room) ?? BLACK
+  const text = parseHex(ink) ?? WHITE
+  const paper = parseHex(board) ?? BLACK
+  if (contrast(text, surface) >= 4.5) return css(text)
+  if (contrast(paper, surface) >= 4.5) return css(paper)
+  return css(ensureContrast(contrast(paper, surface) > contrast(text, surface) ? paper : text, surface, 4.5))
+}
+
+/** From the picked colours to the full set of variables. */
 export function buildTheme(inputs: Inputs): Built {
   const room = parseHex(inputs.room) ?? BLACK
   const board = parseHex(inputs.board) ?? BLACK
@@ -176,8 +195,11 @@ export function buildTheme(inputs: Inputs): Built {
   const accentSurface = mix(board, ink, 0.11)
   const mutedInk = ensureContrast(mix(ink, board, 0.35), board, 4.5)
 
-  // The room is a surface text sits on too (full-screen Drift and landing, outline buttons),
-  // not just a frame. Whatever was picked, keep it readable against the ink and the muted ink.
+  // The room itself is never altered; what changes is the text on it. Controls on the board
+  // (outline buttons, tabs) borrow a tint of the room, and that tint must stay readable.
+  const roomText = parseHex(roomTextFor(inputs)) ?? ink
+  const softer = mix(roomText, room, 0.25)
+  const roomMuted = contrast(softer, room) >= 4.5 ? softer : roomText
   const roomSafe = ensureContrast(ensureContrast(room, ink, 4.5), mutedInk, 4.5)
   // Accent shows up as text and dots on the board, so it needs to be visible there, and the
   // ink for badges drawn on it has to be readable on the accent itself.
@@ -188,6 +210,9 @@ export function buildTheme(inputs: Inputs): Built {
   const rise = ensureContrast(parseHex(dark ? "#A4BCD4" : "#4E6E8E")!, board, 3)
 
   const vars: Record<string, string> = {
+    "--room": css(room),
+    "--room-foreground": css(roomText),
+    "--room-muted-foreground": css(roomMuted),
     "--background": css(roomSafe),
     "--board": css(board),
     "--foreground": css(ink),
@@ -220,7 +245,8 @@ export function buildTheme(inputs: Inputs): Built {
     "--sidebar-border": css(ink, 0.1),
     "--sidebar-ring": css(glow),
   }
-  return { dark, vars }
+  const ownRoom = css(roomText) !== css(ink) || css(roomSafe) !== css(room)
+  return { dark, ownRoom, vars }
 }
 
 /** The one-colour route: `color` becomes the board, everything else follows from it. */
@@ -265,6 +291,7 @@ export function flipState(state: MoodState): MoodState {
   return {
     mode: "custom",
     room: flip(state.room),
+    ...(state.roomInk && { roomInk: flip(state.roomInk) }),
     board: flip(state.board),
     card: flip(state.card),
     ink: flip(state.ink),
@@ -277,7 +304,8 @@ export function isMoodState(value: unknown): value is MoodState {
   const v = value as Record<string, unknown>
   const ok = (x: unknown) => typeof x === "string" && parseHex(x) !== null
   if (v.mode === "mood") return ok(v.color)
-  if (v.mode === "custom") return ["room", "board", "card", "ink", "accent"].every((k) => ok(v[k]))
+  if (v.mode === "custom")
+    return ["room", "board", "card", "ink", "accent"].every((k) => ok(v[k])) && (v.roomInk === undefined || ok(v.roomInk))
   return false
 }
 
@@ -314,13 +342,16 @@ export function paintMood(built: Built) {
   root.style.colorScheme = built.dark ? "dark" : "light"
   root.classList.remove("light", "dark")
   root.classList.add(built.dark ? "dark" : "light")
-  setBrowserChrome(built.vars["--background"])
+  if (built.ownRoom) root.dataset.room = "own"
+  else delete root.dataset.room
+  setBrowserChrome(built.vars["--room"])
 }
 
 export function clearMood() {
   const root = document.documentElement
   for (const k of MOOD_VARS) root.style.removeProperty(k)
   root.style.removeProperty("color-scheme")
+  delete root.dataset.room
   setBrowserChrome(null)
 }
 
@@ -335,7 +366,7 @@ function setBrowserChrome(color: string | null) {
   }
 }
 
-/** The stock "archive" look as five colours (mirrors :root and .dark in index.css). */
+/** The stock "archive" look as picker colours (mirrors :root and .dark in index.css). */
 export function stockInputs(dark: boolean): Inputs {
   return dark
     ? { room: "#1D120E", board: "#2B1D17", card: "#352620", ink: "#F3E5C2", accent: "#D9805F" }
@@ -391,7 +422,7 @@ export type Moods = { active: MoodState | null; saved: SavedMood[] }
 const canonState = (s: MoodState) =>
   s.mode === "mood"
     ? { mode: "mood", color: s.color }
-    : { mode: "custom", room: s.room, board: s.board, card: s.card, ink: s.ink, accent: s.accent }
+    : { mode: "custom", room: s.room, roomInk: s.roomInk, board: s.board, card: s.card, ink: s.ink, accent: s.accent }
 
 /**
  * A stable string for comparing moods from the browser and from the server (key order and

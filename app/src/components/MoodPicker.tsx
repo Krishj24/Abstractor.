@@ -16,6 +16,7 @@ import {
   PRESETS,
   resolveInputs,
   rgbToHsv,
+  roomTextFor,
   stockInputs,
   toHex,
   withoutSaved,
@@ -177,6 +178,7 @@ function Ratio({ label, ratio, min }: { label: string; ratio: number; min: numbe
 
 const SURFACES: { key: keyof Inputs; label: string; hint: string }[] = [
   { key: "room", label: "Room", hint: "the frame around the board" },
+  { key: "roomInk", label: "Room text", hint: "words on the room" },
   { key: "board", label: "Board", hint: "the big surface" },
   { key: "card", label: "Cards", hint: "tiles and panels" },
   { key: "ink", label: "Text", hint: "words and icons" },
@@ -208,7 +210,15 @@ export function MoodPicker({ className }: { className?: string }) {
   const textOnBoard = contrast(rgb(current.ink), rgb(current.board))
   const textOnCard = contrast(rgb(current.ink), rgb(current.card))
   const accentOnBoard = contrast(rgb(current.accent), rgb(current.board))
-  const textOnRoom = contrast(rgb(current.ink), rgb(current.room))
+  // Room text has no fixed value until someone picks one, so show what's actually on screen.
+  const shown = { ...current, roomInk: roomTextFor(current) }
+  const textOnRoom = contrast(rgb(shown.roomInk), rgb(current.room))
+
+  const matchRoomText = () => {
+    const next = { ...current }
+    delete next.roomInk
+    setMood({ mode: "custom", ...next })
+  }
 
   // If hand-picked colours make the page unreadable, this panel must stay usable:
   // it falls back to a palette derived from the board alone, so you can always fix things.
@@ -233,7 +243,7 @@ export function MoodPicker({ className }: { className?: string }) {
           <PaletteIcon />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" style={panelStyle} className="w-[19.5rem] max-w-[92vw] gap-3 rounded-2xl p-3.5">
+      <PopoverContent align="end" style={panelStyle} className="max-h-(--radix-popover-content-available-height) w-[19.5rem] max-w-[92vw] gap-3 overflow-y-auto rounded-2xl p-3.5">
         <div className="flex items-center justify-between">
           <p className="font-heading text-base font-semibold">Colour the room</p>
           {mood && (
@@ -298,25 +308,37 @@ export function MoodPicker({ className }: { className?: string }) {
                     editing === s.key && "bg-accent"
                   )}
                 >
-                  <span className="size-5 shrink-0 rounded-full ring-1 ring-foreground/20" style={{ background: current[s.key] }} />
-                  <span className="font-medium">{s.label}</span>
+                  <span className="size-5 shrink-0 rounded-full ring-1 ring-foreground/20" style={{ background: shown[s.key] }} />
+                  <span className="shrink-0 font-medium">{s.label}</span>
                   <span className="truncate text-xs text-muted-foreground">{s.hint}</span>
-                  <span className="ml-auto font-mono text-[11px] text-muted-foreground">{current[s.key]}</span>
+                  <span className="ml-auto font-mono text-[11px] text-muted-foreground">{current[s.key] ?? "auto"}</span>
                 </button>
               ))}
             </div>
             <ColorPicker
-              value={current[editing]}
+              value={shown[editing]}
               onChange={(hex) => setMood({ mode: "custom", ...current, [editing]: hex })}
             />
+            {editing === "roomInk" && (
+              <p className="text-xs text-muted-foreground">
+                Shows on the front page, Drift and sign-in.{" "}
+                {current.roomInk ? (
+                  <button type="button" onClick={matchRoomText} className="rounded underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                    Back to auto
+                  </button>
+                ) : (
+                  "It picks itself until you choose one."
+                )}
+              </p>
+            )}
             <div className="flex flex-wrap gap-1.5">
               <Ratio label="Text on board" ratio={textOnBoard} min={4.5} />
               <Ratio label="Text on cards" ratio={textOnCard} min={4.5} />
               <Ratio label="Accent" ratio={accentOnBoard} min={3} />
+              <Ratio label="Room text" ratio={textOnRoom} min={4.5} />
             </div>
             <p className="text-xs text-muted-foreground">
               Every surface is yours. We only warn when something gets hard to read.
-              {textOnRoom < 4.5 && " The room is too close to your text colour, so we shift it a little on screen to keep words readable."}
             </p>
           </TabsContent>
         </Tabs>
