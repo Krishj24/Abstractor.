@@ -16,7 +16,7 @@ function GateFrame({ children, inline }: { children: React.ReactNode; inline?: b
   if (inline)
     return <div className="flex min-h-[60svh] flex-col items-center justify-center px-6 py-16 text-center">{children}</div>
   return (
-    <div className="relative flex h-svh min-h-[560px] flex-col items-center justify-center bg-background px-6 text-center">
+    <div className="on-room relative flex h-svh min-h-[560px] flex-col items-center justify-center px-6 text-center">
       <header className="absolute inset-x-0 top-0 flex items-center justify-between px-6 py-5 md:px-10">
         <Link to="/" className="text-lg font-bold tracking-tight">
           ABSTRACTOR<span className="text-glow">.</span>
@@ -45,7 +45,7 @@ export function RequireMember({
     return (
       <div
         aria-busy
-        className="flex h-svh items-center justify-center bg-background font-mono text-xs tracking-widest text-muted-foreground"
+        className="on-room flex h-svh items-center justify-center font-mono text-xs tracking-widest text-muted-foreground"
       >
         ONE MOMENT…
       </div>

@@ -82,13 +82,14 @@ export const links = v.object({
 
 /**
  * A person's colour mood (src/lib/mood.ts): either one colour everything derives from,
- * or five hand-picked ones. Colours are "#RRGGBB"; setMoods checks the format.
+ * or hand-picked ones. Colours are "#RRGGBB"; setMoods checks the format.
  */
 export const moodState = v.union(
   v.object({ mode: v.literal("mood"), color: v.string() }),
   v.object({
     mode: v.literal("custom"),
     room: v.string(),
+    roomInk: v.optional(v.string()),
     board: v.string(),
     card: v.string(),
     ink: v.string(),

@@ -36,6 +36,7 @@
           root.style.colorScheme = m.dark ? "dark" : "light"
           root.classList.remove("light", "dark")
           root.classList.add(m.dark ? "dark" : "light")
+          if (m.ownRoom) root.dataset.room = "own"
         }
       } catch (e) {
         document.documentElement.classList.add("dark")

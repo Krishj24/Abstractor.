@@ -180,14 +180,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-hidden
         className="pointer-events-none fixed inset-x-2 top-0 z-30 h-10 overflow-hidden md:inset-x-5 md:h-16"
       >
-        <div className="mt-[9px] h-16 rounded-t-[2rem] shadow-[0_0_0_3rem_var(--background)] md:mt-[21px] md:h-24 md:rounded-t-[2.75rem]" />
+        <div className="mt-[9px] h-16 rounded-t-[2rem] shadow-[0_0_0_3rem_var(--room)] md:mt-[21px] md:h-24 md:rounded-t-[2.75rem]" />
       </div>
       {/* The same again along the bottom, under the pinned footer. */}
       <div
         aria-hidden
         className="pointer-events-none fixed inset-x-2 bottom-0 z-30 h-10 overflow-hidden md:inset-x-5 md:h-16"
       >
-        <div className="absolute inset-x-0 bottom-[9px] h-16 rounded-b-[2rem] shadow-[0_0_0_3rem_var(--background)] md:bottom-[21px] md:h-24 md:rounded-b-[2.75rem]" />
+        <div className="absolute inset-x-0 bottom-[9px] h-16 rounded-b-[2rem] shadow-[0_0_0_3rem_var(--room)] md:bottom-[21px] md:h-24 md:rounded-b-[2.75rem]" />
       </div>
       <div className="flex min-h-[calc(100svh-1rem)] flex-col rounded-[2rem] bg-board md:min-h-[calc(100svh-2.5rem)] md:rounded-[2.75rem]">
         <header className="sticky top-2 z-30 flex items-center gap-1 rounded-t-[2rem] bg-board/85 px-3 py-5 sm:gap-4 sm:px-5 backdrop-blur md:top-5 md:rounded-t-[2.75rem] md:px-12 md:py-7">

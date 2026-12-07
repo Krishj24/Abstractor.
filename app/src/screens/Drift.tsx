@@ -105,7 +105,7 @@ export default function Drift() {
   }, [api, navigate])
 
   return (
-    <div className="relative flex h-svh min-h-[640px] flex-col overflow-hidden bg-background">
+    <div className="on-room relative flex h-svh min-h-[640px] flex-col overflow-hidden">
       {/* colour wash from the current artifact — cross-fades, never snaps */}
       <AnimatePresence initial={false}>
         {a && <motion.div

@@ -194,7 +194,7 @@ export default function Landing() {
   }
 
   return (
-    <div className="relative h-svh min-h-[640px] overflow-hidden bg-background">
+    <div className="on-room relative h-svh min-h-[640px] overflow-hidden">
       {/* top bar */}
       <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-5 md:px-10">
         <Link to="/feed" className="text-lg font-bold tracking-tight">

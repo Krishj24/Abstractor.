@@ -27,7 +27,7 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.error === null) return this.props.children
     return (
-      <div className="flex min-h-[60svh] flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className="on-room flex min-h-[60svh] flex-col items-center justify-center gap-4 p-8 text-center">
         <p className="text-2xl font-semibold tracking-tight">
           That didn't load.
         </p>
