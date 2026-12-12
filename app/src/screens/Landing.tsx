@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { Headline } from "@/components/gallery-bits"
 import { MoodPicker } from "@/components/MoodPicker"
+import { Mascot } from "@/components/Mascot"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
@@ -306,7 +307,7 @@ export default function Landing() {
 
       {/* centre copy */}
       <div className="absolute inset-x-0 top-[calc(0.425*max(100svh,640px)+3.1rem)] z-10 mx-auto flex max-w-md flex-col md:top-[56%] md:-translate-y-1/2 items-center px-6 text-center">
-        <p className="mb-4 font-mono text-[0.7rem] tracking-[0.2em] md:tracking-[0.3em] text-muted-foreground uppercase">
+        <p data-blob-perch className="mb-4 font-mono text-[0.7rem] tracking-[0.2em] md:tracking-[0.3em] text-muted-foreground uppercase">
           A gallery for things people built
         </p>
         <Headline light="Wander" bold="in." className="md:text-8xl" />
@@ -384,6 +385,9 @@ export default function Landing() {
         </TooltipTrigger>
         <TooltipContent side="left">This week's charts</TooltipContent>
       </Tooltip>
+
+      {/* Blob sits on top of the tagline; drag it off and it drops to the floor of the room. */}
+      <Mascot ground={16} perch="[data-blob-perch]" />
     </div>
   )
 }
