@@ -56,13 +56,14 @@ export default function Privacy() {
 
       <Section title="Who can see it">
         <p>
-          Your profile, posts and reviews are there for others to see. Your folders, saves and notes
-          to us are not shown to other members. Whoever runs the gallery can see account details,
-          notes and reports.
+          Your profile, posts and reviews are there for others to see. Other members can also see
+          who you follow and who follows you. Your folders, saves and notes to us are not shown to
+          other members. Whoever runs the gallery can see account details, notes and reports.
         </p>
         <p>
-          Chat messages are encrypted in your browser before they're sent, so we can't read them. We
-          can see who messaged whom, and when.
+          Chat messages are encrypted in your browser before they're sent, so we can't read what you
+          write. We can see who messaged whom and when, and if you share an artifact in a chat,
+          which one.
         </p>
       </Section>
 
