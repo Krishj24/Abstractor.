@@ -314,6 +314,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link to="/contact" className="hover:text-foreground">
               Contact
             </Link>
+            <Link to="/privacy" className="hover:text-foreground">
+              Privacy
+            </Link>
             <span>© {new Date().getFullYear()} Krish</span>
           </span>
         </footer>

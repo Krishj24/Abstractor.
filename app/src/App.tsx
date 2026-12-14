@@ -22,7 +22,9 @@ import Folders from "@/screens/Folders"
 import Landing from "@/screens/Landing"
 import Messages from "@/screens/Messages"
 import Leaderboards from "@/screens/Leaderboards"
+import Login from "@/screens/Login"
 import NotFound from "@/screens/NotFound"
+import Privacy from "@/screens/Privacy"
 import Profile from "@/screens/Profile"
 import Settings from "@/screens/Settings"
 import Submit from "@/screens/Submit"
@@ -36,7 +38,7 @@ function Members({ children }: { children: React.ReactNode }) {
   return <RequireMember inline>{children}</RequireMember>
 }
 
-const FULL_SCREEN = ["/", "/welcome", "/drift", "/callback"]
+const FULL_SCREEN = ["/", "/welcome", "/drift", "/callback", "/login"]
 
 function AnimatedRoutes() {
   const location = useLocation()
@@ -52,6 +54,7 @@ function AnimatedRoutes() {
         <Route path="/" element={<ZoomThrough><Landing /></ZoomThrough>} />
         <Route path="/welcome" element={<Navigate to="/" replace />} />
         <Route path="/callback" element={<Callback />} />
+        <Route path="/login" element={<Login />} />
         {/* The guide is a popup, not a page: old /install links land in the gallery with it open. */}
         <Route path="/install" element={<Navigate to="/feed" replace state={{ guide: "phone" }} />} />
         {/* The gallery is open to look at: cards, pitches, the top of the charts. Opening an
@@ -64,6 +67,7 @@ function AnimatedRoutes() {
           <Route path="/u/:handle" element={<Profile />} />
           <Route path="/boards" element={<Leaderboards />} />
           <Route path="/contact" element={<Contact />} />
+          <Route path="/privacy" element={<Privacy />} />
           <Route path="/a/:id/edit" element={<Members><Submit /></Members>} />
           <Route path="/submit" element={<Members><Submit /></Members>} />
           <Route path="/folders" element={<Members><Folders /></Members>} />

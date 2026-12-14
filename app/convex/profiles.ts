@@ -12,6 +12,7 @@ import {
 } from "./_generated/server"
 import { fail, getViewer, requireMember } from "./lib/auth"
 import { ensureDefaultFolder } from "./lib/folders"
+import { claimLegacyProfile } from "./lib/relink"
 import { links, moods, profileStatus, role } from "./lib/validators"
 
 const viewerValidator = v.object({
@@ -184,6 +185,10 @@ export const ensure = action({
         console.warn("WorkOS user lookup failed", e)
       }
     }
+    // Without the lookup we can't tell a returning member from a new one, so no new profile
+    // is made when the lookup should have worked.
+    const mayCreate =
+      !!user || (!env.WORKOS_API_KEY && !env.LEGACY_WORKOS_CLIENT_ID)
     if (!user) {
       user = {
         email: identity.email ?? null,
@@ -204,6 +209,7 @@ export const ensure = action({
       emailVerified: user.emailVerified,
       avatarUrl: user.profilePictureUrl,
       ref: cleanRef(ref),
+      mayCreate,
     })
     return null
   },
@@ -268,6 +274,8 @@ export const upsertViewer = internalMutation({
     avatarUrl: v.union(v.string(), v.null()),
     /** First-touch source, recorded on a new profile only. */
     ref: v.optional(v.string()),
+    /** False when WorkOS couldn't be asked who this is. */
+    mayCreate: v.boolean(),
   },
   returns: v.id("profiles"),
   handler: async (ctx, args) => {
@@ -279,7 +287,9 @@ export const upsertViewer = internalMutation({
     const isOwnerEmail =
       !!ownerEmail && !!email && args.emailVerified && email === ownerEmail
 
-    const existing = await getViewer(ctx)
+    const existing =
+      (await getViewer(ctx)) ??
+      (await claimLegacyProfile(ctx, identity, email, args.emailVerified))
     if (existing) {
       // Name, avatar and bio are the person's own to edit in Settings; only keep email in
       // sync, fill a missing avatar, and promote to owner (never auto-demote).
@@ -293,6 +303,9 @@ export const upsertViewer = internalMutation({
       await ensureDefaultFolder(ctx, existing._id)
       return existing._id
     }
+
+    if (!args.mayCreate)
+      fail("INVALID", "We couldn't finish signing you in. Reload the page to try again.")
 
     const name = args.name?.trim() || email?.split("@")[0] || "New maker"
     const handle = await uniqueHandle(

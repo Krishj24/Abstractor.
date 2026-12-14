@@ -347,8 +347,11 @@ export default function Landing() {
 
       </motion.div>
 
-      <p className="pointer-events-none absolute inset-x-0 bottom-6 z-10 text-center font-mono text-xs text-muted-foreground max-md:hidden">
-        © {new Date().getFullYear()} Krish
+      <p className="pointer-events-none absolute inset-x-0 bottom-6 z-10 text-center font-mono text-xs text-muted-foreground max-md:bottom-2">
+        <span className="max-md:hidden">© {new Date().getFullYear()} Krish · </span>
+        <Link to="/privacy" className="pointer-events-auto hover:text-foreground">
+          Privacy
+        </Link>
       </p>
 
       {/* Bottom left, so the top bar stays uncrowded on phones. */}

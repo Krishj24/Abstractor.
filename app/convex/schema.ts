@@ -23,6 +23,9 @@ export default defineSchema({
   profiles: defineTable({
     tokenIdentifier: v.string(), // ctx.auth identity.tokenIdentifier
     workosId: v.string(), // identity.subject (WorkOS user id)
+    /** The pair above from before a WorkOS environment move, kept so it can be undone. */
+    legacyTokenIdentifier: v.optional(v.string()),
+    legacyWorkosId: v.optional(v.string()),
     handle: v.string(), // unique, URL-safe (/u/:handle)
     name: v.string(),
     email: v.optional(v.string()),
@@ -41,6 +44,7 @@ export default defineSchema({
   })
     .index("by_tokenIdentifier", ["tokenIdentifier"])
     .index("by_handle", ["handle"])
+    .index("by_email", ["email"])
     .index("by_status", ["status"])
     .index("by_role", ["role"])
     .searchIndex("search_name", {
