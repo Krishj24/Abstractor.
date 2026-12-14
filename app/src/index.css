@@ -313,6 +313,12 @@
 /* Smooth in-page jumps */
 html {
   scroll-behavior: smooth;
+  /* No rubber-band on phones/iPads: it drags the board down while the room mask above it stays put,
+     which let the top of the page slide out past the board into the room. */
+  overscroll-behavior-y: none;
+}
+body {
+  overscroll-behavior-y: none;
 }
 @media (prefers-reduced-motion: reduce) {
   html {
