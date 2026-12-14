@@ -1,10 +1,10 @@
-# Abstractor — spec
+# Abstrctor — spec
 
 ## The business
 
-Abstractor is a gallery where programmers, developers and vibe coders show off the things they've built — anything from a gloriously useless toy to a daily tool like GeoCmx (geo-cmx.vercel.app), a geopolitics-to-commodities briefing its maker actually uses. It's run by one person (the owner), open to anyone, and has no team behind it. Visitors drift through artifacts Pinterest-style, try them live, review the ones they like, and watch the leaderboards to see what's rising.
+Abstrctor is a gallery where programmers, developers and vibe coders show off the things they've built — anything from a gloriously useless toy to a daily tool like GeoCmx (geo-cmx.vercel.app), a geopolitics-to-commodities briefing its maker actually uses. It's run by one person (the owner), open to anyone, and has no team behind it. Visitors drift through artifacts Pinterest-style, try them live, review the ones they like, and watch the leaderboards to see what's rising.
 
-The app fits this shape because Abstractor never hosts anything: every artifact already lives at its own URL. Abstractor only points at it, frames it, and measures who comes back. That keeps it a gallery and not a hosting platform, and it keeps a one-person operation possible.
+The app fits this shape because Abstrctor never hosts anything: every artifact already lives at its own URL. Abstrctor only points at it, frames it, and measures who comes back. That keeps it a gallery and not a hosting platform, and it keeps a one-person operation possible.
 
 ## The core flow
 
@@ -34,7 +34,7 @@ The app fits this shape because Abstractor never hosts anything: every artifact 
    at any point: Report ──► owner's queue ──► dismiss / hide / ban
 ```
 
-**Abstractor does everything from "here's a link to my thing" to "it's ranked #3 in Finance this week". It never hosts code or files, has no following or notifications, and has no comment threads.**
+**Abstrctor does everything from "here's a link to my thing" to "it's ranked #3 in Finance this week". It never hosts code or files, has no following or notifications, and has no comment threads.**
 
 ## Data model
 
@@ -101,7 +101,7 @@ Tabs for **Rising · Weekly · Monthly · Creators**, each switchable between ov
 Name, avatar, bio, links, their **Creators board rank** (overall and in their strongest category) and a grid of their artifacts. No follow button.
 
 #### Submit / edit artifact
-Link, title, one-line pitch, cover image and one category. The artifact goes live on save. Abstractor checks whether the link can be embedded and sets frame vs "Open ↗" from that.
+Link, title, one-line pitch, cover image and one category. The artifact goes live on save. Abstrctor checks whether the link can be embedded and sets frame vs "Open ↗" from that.
 
 #### Signed-out view
 Everything above is browsable without an account, and taste builds per device. Submitting, saving, reviewing and reporting prompt the visitor to sign in.
@@ -137,7 +137,7 @@ The signed-in user's own account, reachable from the user menu. Available to eve
 
 ## Later
 
-- Hosting or uploading code and files on Abstractor itself
+- Hosting or uploading code and files on Abstrctor itself
 - Following creators, notifications, activity feeds
 - Comment threads and replies to reviews
 - "Built with" tags (React, Claude, Three.js …)

@@ -1,4 +1,4 @@
-# Abstractor — build plan
+# Abstrctor — build plan
 
 Stack: Vite + React (prototype UI, unchanged look) · Convex (DB + functions) · WorkOS AuthKit · deployed on Vercel.
 Single tenant. Public reads, sign-in required for actions (submit, save, review, report). Open self-signup.
