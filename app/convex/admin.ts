@@ -846,7 +846,7 @@ function xHandle(raw: string | undefined) {
 
 /**
  * Owner: this week's overall top 5, with each creator's X handle where they've set one, for the
- * Monday "This week on Abstractor" post. Empty until the board job has run.
+ * Monday "This week on Abstrctor" post. Empty until the board job has run.
  */
 export const weeklyChartPost = query({
   args: {},

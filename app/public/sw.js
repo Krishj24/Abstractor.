@@ -1,4 +1,4 @@
-// Abstractor service worker. Deliberately small and safe:
+// Abstrctor service worker. Deliberately small and safe:
 //  - it only ever touches same-origin GET requests, so Convex, WorkOS and every embedded
 //    artifact (all cross-origin) go straight to the network and are never cached or read;
 //  - it caches only the app's own build files (/assets/*, content-hashed and immutable);
@@ -6,7 +6,7 @@
 //    navigation falls back to a static "you're offline" page.
 // Bump VERSION to drop old caches.
 
-const VERSION = "v1"
+const VERSION = "v2"
 const CACHE = `abstractor-static-${VERSION}`
 const PRECACHE = ["/offline.html", "/icon-192.png", "/favicon.png"]
 

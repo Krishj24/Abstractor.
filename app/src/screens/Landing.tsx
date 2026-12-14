@@ -199,7 +199,7 @@ export default function Landing() {
       {/* top bar */}
       <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-5 md:px-10">
         <Link to="/feed" className="text-lg font-bold tracking-tight">
-          ABSTRACTOR<span className="text-glow">.</span>
+          ABSTRCTOR<span className="text-glow">.</span>
         </Link>
         <div className="flex items-center gap-2">
           <MoodPicker />
@@ -210,7 +210,7 @@ export default function Landing() {
           </Button>
           {isLoading ? null : viewAs === "signed-out" ? (
             <>
-              <Button variant="ghost" size="sm" className="rounded-full" onClick={() => requireSignIn("join Abstractor")}>
+              <Button variant="ghost" size="sm" className="rounded-full" onClick={() => requireSignIn("join Abstrctor")}>
                 Join
               </Button>
               <Button variant="outline" size="sm" className="rounded-full" onClick={() => signIn()}>

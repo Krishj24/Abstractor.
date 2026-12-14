@@ -19,7 +19,7 @@ function GateFrame({ children, inline }: { children: React.ReactNode; inline?: b
     <div className="on-room relative flex h-svh min-h-[560px] flex-col items-center justify-center px-6 text-center">
       <header className="absolute inset-x-0 top-0 flex items-center justify-between px-6 py-5 md:px-10">
         <Link to="/" className="text-lg font-bold tracking-tight">
-          ABSTRACTOR<span className="text-glow">.</span>
+          ABSTRCTOR<span className="text-glow">.</span>
         </Link>
         <ThemeToggle />
       </header>

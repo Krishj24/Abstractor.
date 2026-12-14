@@ -1,6 +1,6 @@
 import * as React from "react"
 
-// "Install Abstractor" (PWA). Chromium browsers fire `beforeinstallprompt` once, early, so it's
+// "Install Abstrctor" (PWA). Chromium browsers fire `beforeinstallprompt` once, early, so it's
 // captured at module load (main.tsx imports this) and held until something asks to show it.
 // iOS Safari never fires it: there the way in is Share → Add to Home Screen.
 

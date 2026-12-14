@@ -15,7 +15,7 @@ import {
   role,
 } from "./lib/validators"
 
-// The whole Abstractor data model (spec.md › Data model). Single tenant.
+// The whole Abstrctor data model (spec.md › Data model). Single tenant.
 // Day strings are UTC "YYYY-MM-DD". Timestamps are ms since epoch.
 
 export default defineSchema({

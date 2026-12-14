@@ -77,7 +77,7 @@ type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> |
 function LiveFrame({ artifact: a, isMine }: { artifact: ArtifactCardData; isMine: boolean }) {
   const [live, setLive] = React.useState(false)
   const [rechecking, setRechecking] = React.useState(false)
-  // Runs inside Abstractor only if the site allows it AND its creator didn't pick "own tab".
+  // Runs inside Abstrctor only if the site allows it AND its creator didn't pick "own tab".
   const inline = a.embeddable && a.launchMode !== "tab"
   const markOpened = useMutation(api.visits.markOpened)
   const recheck = useMutation(api.artifacts.recheck)
@@ -134,7 +134,7 @@ function LiveFrame({ artifact: a, isMine }: { artifact: ArtifactCardData; isMine
     // elsewhere (no allow-top-navigation), start downloads, or reach any other powers. It
     // keeps what a real app needs: scripts, its own storage, forms, popups, dialogs, and
     // pointer lock. allow-same-origin only gives the page ITS OWN origin's storage; it
-    // is cross-origin to Abstractor, and X-Frame-Options stops Abstractor framing itself.
+    // is cross-origin to Abstrctor, and X-Frame-Options stops Abstrctor framing itself.
     <iframe
       src={a.url}
       title={a.title}
@@ -487,9 +487,9 @@ export default function ArtifactPage() {
                 text={
                   isMine
                     ? stats?.weeklyRank
-                      ? `My ${a.title} is #${stats.weeklyRank} in ${a.category.name} on Abstractor this week. Try it live:`
-                      : `I put ${a.title} on Abstractor. Try it live:`
-                    : `${a.title} by ${a.creator.name}, on Abstractor:`
+                      ? `My ${a.title} is #${stats.weeklyRank} in ${a.category.name} on Abstrctor this week. Try it live:`
+                      : `I put ${a.title} on Abstrctor. Try it live:`
+                    : `${a.title} by ${a.creator.name}, on Abstrctor:`
                 }
               />
             )}
@@ -497,7 +497,7 @@ export default function ArtifactPage() {
               <ShareCardButton
                 input={() => artifactCardInput(a, stats)}
                 path={`/a/${a._id}`}
-                filename={`abstractor-${a.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`}
+                filename={`abstrctor-${a.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`}
                 label={isMine ? "Share my card" : "Card"}
               />
             )}

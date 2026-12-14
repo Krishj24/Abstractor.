@@ -10,7 +10,7 @@ const app = defineApp({
     WORKOS_API_KEY: v.optional(v.string()),
     // Whoever signs in with this (verified) email becomes the owner.
     OWNER_EMAIL: v.optional(v.string()),
-    // The public site origin used in share links and previews. Defaults to abstractor.vercel.app.
+    // The public site origin used in share links and previews. Defaults to abstrctor.com.
     SITE_URL: v.optional(v.string()),
   },
 })

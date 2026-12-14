@@ -354,11 +354,11 @@ export type Probe = {
   host: SiteHost
 }
 
-/** Abstractor's own origin: a site that names it in `frame-ancestors` has opted in. */
+/** Abstrctor's own origin: a site that names it in `frame-ancestors` has opted in. */
 const ownOrigin = () =>
-  new URL(env.SITE_URL ?? "https://abstractor.vercel.app").origin.toLowerCase()
+  new URL(env.SITE_URL ?? "https://abstrctor.com").origin.toLowerCase()
 
-/** Does one `frame-ancestors` source list let Abstractor frame the page? */
+/** Does one `frame-ancestors` source list let Abstrctor frame the page? */
 function ancestorsAllow(sources: string[], origin: string) {
   const host = new URL(origin).host
   return sources.some(
@@ -372,7 +372,7 @@ function ancestorsAllow(sources: string[], origin: string) {
   )
 }
 
-/** Could Abstractor frame a response with these headers? If not, which header says no. */
+/** Could Abstrctor frame a response with these headers? If not, which header says no. */
 function framingVerdict(headers: Headers): { ok: true } | { ok: false; reason: BlockReason } {
   const origin = ownOrigin()
   // CSP frame-ancestors wins over X-Frame-Options when present (as in browsers).
@@ -413,7 +413,7 @@ async function probeEmbeddable(url: string): Promise<Probe> {
         method,
         redirect: "follow",
         signal: ctrl.signal,
-        headers: { "user-agent": "AbstractorEmbedCheck/1.0" },
+        headers: { "user-agent": "AbstrctorEmbedCheck/1.0" },
       })
       void res.body?.cancel().catch(() => {})
       // Some servers refuse HEAD; fall back to GET for those.

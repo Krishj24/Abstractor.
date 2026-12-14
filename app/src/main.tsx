@@ -36,7 +36,7 @@ createRoot(document.getElementById("root")!).render(
       // Off localhost, AuthKit keeps the refresh token in an httpOnly cookie on the auth
       // host, so a hardened production needs a WorkOS custom auth domain on this site's
       // domain (e.g. auth.example.com → VITE_WORKOS_API_HOSTNAME). On a domain we can't
-      // add DNS under (abstractor.vercel.app) set VITE_WORKOS_DEV_MODE=true instead: the
+      // add DNS under (abstrctor.com) set VITE_WORKOS_DEV_MODE=true instead: the
       // refresh token then lives in localStorage. Unset, AuthKit's default applies (devMode
       // on for localhost only).
       apiHostname={(import.meta.env.VITE_WORKOS_API_HOSTNAME as string | undefined) || undefined}

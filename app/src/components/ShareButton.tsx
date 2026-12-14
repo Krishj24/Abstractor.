@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { shareUrl } from "@/lib/referral"
 
 /**
- * Share a page outside Abstractor: the phone's share sheet where there is one, else copy a
+ * Share a page outside Abstrctor: the phone's share sheet where there is one, else copy a
  * line of text plus the link. The link carries ?ref=share so sign-ups from it are credited.
  */
 export function ShareButton({ path, title, text }: { path: string; title: string; text: string }) {

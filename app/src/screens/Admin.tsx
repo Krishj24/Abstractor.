@@ -549,13 +549,13 @@ const shortDay = (day: string) =>
 const signupConfig = { count: { label: "New members", color: "var(--chart-1)" } } satisfies ChartConfig
 const activityConfig = { visitors: { label: "Members active", color: "var(--chart-1)" } } satisfies ChartConfig
 
-/** The Monday "This week on Abstractor" post: top 5, creators tagged, ready to paste. */
+/** The Monday "This week on Abstrctor" post: top 5, creators tagged, ready to paste. */
 function ChartPostCard() {
   const top = useQuery(api.admin.weeklyChartPost)
   if (top === undefined) return null
   const origin = window.location.origin
   const text = [
-    "This week on Abstractor 🏆",
+    "This week on Abstrctor 🏆",
     "",
     ...top.map((t) => `${t.rank}. ${t.title} by ${t.xHandle ? `@${t.xHandle}` : t.creatorName}`),
     "",

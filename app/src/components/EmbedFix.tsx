@@ -18,7 +18,7 @@ const HOSTS: { id: SiteHost; label: string }[] = [
 /** What is wrong, in a sentence. */
 export function blockSummary(reason: BlockReason | null | undefined) {
   if (reason === "xfo") return "Your site sends an X-Frame-Options header that forbids being shown inside other pages."
-  if (reason === "csp") return "Your site's Content-Security-Policy (frame-ancestors) doesn't include Abstractor."
+  if (reason === "csp") return "Your site's Content-Security-Policy (frame-ancestors) doesn't include Abstrctor."
   if (reason === "unreachable") return "We couldn't reach your site to check. Is the link right, and is the site up?"
   return "This site doesn't allow itself to be shown inside other pages."
 }

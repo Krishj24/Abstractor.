@@ -33,7 +33,7 @@ import type { Id } from "../../convex/_generated/dataModel"
 type Artifact = { id: string; title: string }
 
 function externalLinks(url: string, title: string) {
-  const text = `Check out “${title}” on Abstractor`
+  const text = `Check out “${title}” on Abstrctor`
   const u = encodeURIComponent(url)
   const t = encodeURIComponent(text)
   return [
@@ -81,7 +81,7 @@ export function SendButton({ artifact }: { artifact: Artifact }) {
           <DrawerHeader>
             <DrawerTitle>Send “{artifact.title}”</DrawerTitle>
             <DrawerDescription className="sr-only">
-              Send this artifact to people or share it outside Abstractor
+              Send this artifact to people or share it outside Abstrctor
             </DrawerDescription>
           </DrawerHeader>
           {open && (
@@ -163,7 +163,7 @@ function ShareBody({
     void navigator
       .share({
         title: artifact.title,
-        text: `Check out “${artifact.title}” on Abstractor`,
+        text: `Check out “${artifact.title}” on Abstrctor`,
         url,
       })
       .catch(() => {})
@@ -251,7 +251,7 @@ function ShareBody({
 
       <div className="border-t pt-4">
         <p className="mb-3 text-xs font-medium text-muted-foreground">
-          Share outside Abstractor
+          Share outside Abstrctor
         </p>
         <div className="flex gap-4 overflow-x-auto pb-1">
           {externalLinks(url, artifact.title).map((l) => (
@@ -306,7 +306,7 @@ function ShareBody({
           )}
         </div>
         <p className="mt-2 text-[0.7rem] text-muted-foreground">
-          Outside links aren't encrypted, and people need an Abstractor account
+          Outside links aren't encrypted, and people need an Abstrctor account
           to open them. “More” includes Instagram on phones.
         </p>
       </div>

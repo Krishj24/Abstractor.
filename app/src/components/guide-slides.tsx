@@ -307,7 +307,7 @@ function ShareStage() {
           thing.
         </span>
         <span className="font-mono text-[0.5rem]" style={{ color: t.muted }}>
-          ABSTRACTOR.
+          ABSTRCTOR.
         </span>
       </motion.div>
       <div className="flex flex-col gap-2" role="radiogroup" aria-label="Card colourway">
@@ -395,14 +395,14 @@ function PhoneSteps({ go }: { go: Go }) {
   // Start on the tab that matches this device.
   const [device, setDevice] = React.useState(android && !ios ? "android" : "ios")
 
-  if (standalone) return <p>You’re already using Abstractor as an app on this device. Nothing to do.</p>
+  if (standalone) return <p>You’re already using Abstrctor as an app on this device. Nothing to do.</p>
 
   return (
     <div className="space-y-3">
       <p>No app store. Add it to your home screen and it opens full screen, with its own icon.</p>
       {canPrompt && (
         <Button size="sm" className="rounded-full px-4" onClick={() => void install()}>
-          <DownloadIcon /> Install Abstractor
+          <DownloadIcon /> Install Abstrctor
         </Button>
       )}
       <Tabs value={device} onValueChange={setDevice}>
@@ -413,7 +413,7 @@ function PhoneSteps({ go }: { go: Go }) {
         <TabsContent value="ios" className="space-y-2 pt-1">
           <Steps>
             <li>
-              Open Abstractor in <strong>Safari</strong>.
+              Open Abstrctor in <strong>Safari</strong>.
             </li>
             <li>
               Tap <strong>Share</strong> <ShareIcon /> (at the bottom, or inside the “…” menu).
@@ -433,7 +433,7 @@ function PhoneSteps({ go }: { go: Go }) {
         <TabsContent value="android" className="space-y-2 pt-1">
           <Steps>
             <li>
-              Open Abstractor in <strong>Chrome</strong>.
+              Open Abstrctor in <strong>Chrome</strong>.
             </li>
             <li>
               Tap the <strong>menu</strong> <EllipsisVerticalIcon /> (three dots, top right).
@@ -518,7 +518,7 @@ export const SLIDES: Slide[] = [
     id: "post",
     name: "Post yours",
     title: "Hang your own.",
-    body: "Share a live link, a title and a line about it. If your site won’t run inside Abstractor, we show you the fix for your host, or it can open in its own tab.",
+    body: "Share a live link, a title and a line about it. If your site won’t run inside Abstrctor, we show you the fix for your host, or it can open in its own tab.",
     Stage: PostStage,
     Action: ({ go }) => <Pill onClick={() => go("/submit", "post an artifact")}>Post yours</Pill>,
   },

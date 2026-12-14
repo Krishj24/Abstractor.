@@ -13,7 +13,7 @@ import { run } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 import { api } from "../../convex/_generated/api"
 
-// How to reach the person who runs Abstractor. Public, because "I want to talk to someone"
+// How to reach the person who runs Abstrctor. Public, because "I want to talk to someone"
 // shouldn't need an account. Two doors: a private message in the app (no setup, needs a
 // sign-in), and an email address if the owner has chosen to publish one (VITE_CONTACT_EMAIL).
 
@@ -25,11 +25,11 @@ const LINK_LABELS = [
 
 // What people usually write about. Each one pre-fills the subject, so the owner can tell at a glance.
 const TOPICS = [
-  { label: "Feedback", subject: "Feedback on Abstractor" },
+  { label: "Feedback", subject: "Feedback on Abstrctor" },
   { label: "Collaborate", subject: "Let's work together" },
-  { label: "Get featured", subject: "Featuring my artifact on Abstractor" },
-  { label: "Something's broken", subject: "Something's broken on Abstractor" },
-  { label: "Just saying hi", subject: "Hi Abstractor" },
+  { label: "Get featured", subject: "Featuring my artifact on Abstrctor" },
+  { label: "Something's broken", subject: "Something's broken on Abstrctor" },
+  { label: "Just saying hi", subject: "Hi Abstrctor" },
 ]
 
 // What a private note is about. The owner sees it as a label in Admin.
@@ -160,7 +160,7 @@ export default function Contact() {
             <PersonAvatar person={owner} className="size-16 text-lg" />
             <div className="min-w-0 flex-1 space-y-1">
               <p className="text-lg font-semibold">{owner.name}</p>
-              <p className="font-mono text-xs text-muted-foreground">@{owner.handle} · Abstractor</p>
+              <p className="font-mono text-xs text-muted-foreground">@{owner.handle} · Abstrctor</p>
               {owner.bio && <p className="pt-1 text-sm leading-relaxed text-muted-foreground">{owner.bio}</p>}
             </div>
             {links.length > 0 && (
@@ -185,7 +185,7 @@ export default function Contact() {
               <MessageCircleIcon className="size-4" /> Message us here
             </CardTitle>
             <CardDescription>
-              A private chat inside Abstractor. You'll need to be signed in so we know it's you.
+              A private chat inside Abstrctor. You'll need to be signed in so we know it's you.
             </CardDescription>
           </CardHeader>
           <CardContent>

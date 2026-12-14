@@ -8,7 +8,7 @@ import { env, httpAction } from "./_generated/server"
 //                                     for /a/<id> and /u/<handle> here; people get the app.
 //   /badge/a/<id>.svg                 A rank badge creators can put in a README or on their site.
 
-const site = () => (env.SITE_URL ?? "https://abstractor.vercel.app").replace(/\/+$/, "")
+const site = () => (env.SITE_URL ?? "https://abstrctor.com").replace(/\/+$/, "")
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
@@ -35,7 +35,7 @@ function previewPage(p: { title: string; description: string; url: string; image
 <title>${t}</title>
 <meta name="description" content="${d}">
 <link rel="canonical" href="${u}">
-<meta property="og:site_name" content="Abstractor.">
+<meta property="og:site_name" content="Abstrctor.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${t}">
 <meta property="og:description" content="${d}">
@@ -65,7 +65,7 @@ http.route({
     const a = id ? await ctx.runQuery(internal.share.artifact, { id }) : null
     if (!a)
       return previewPage({
-        title: "Abstractor.",
+        title: "Abstrctor.",
         description: "A gallery of things developers and vibe coders built.",
         url: `${site()}/`,
         image: `${site()}/og-image.png`,
@@ -73,7 +73,7 @@ http.route({
       })
     const rank = a.weeklyRank ? `#${a.weeklyRank} in ${a.categoryName} this week · ` : ""
     return previewPage({
-      title: `${a.title} — by ${a.creatorName} on Abstractor`,
+      title: `${a.title} — by ${a.creatorName} on Abstrctor`,
       description: `${rank}${a.pitch}`,
       url: `${site()}/a/${encodeURIComponent(id)}`,
       image: a.imageUrl ?? `${site()}/og-image.png`,
@@ -90,7 +90,7 @@ http.route({
     const p = handle ? await ctx.runQuery(internal.share.profile, { handle }) : null
     if (!p)
       return previewPage({
-        title: "Abstractor.",
+        title: "Abstrctor.",
         description: "A gallery of things developers and vibe coders built.",
         url: `${site()}/`,
         image: `${site()}/og-image.png`,
@@ -98,7 +98,7 @@ http.route({
       })
     const things = `${p.artifactCount} ${p.artifactCount === 1 ? "thing" : "things"} built`
     return previewPage({
-      title: `${p.name} (@${p.handle}) on Abstractor`,
+      title: `${p.name} (@${p.handle}) on Abstrctor`,
       description: p.bio ? `${p.bio} · ${things}` : things,
       url: `${site()}/u/${encodeURIComponent(p.handle)}`,
       image: p.avatarUrl ?? `${site()}/og-image.png`,
@@ -139,9 +139,9 @@ http.route({
   handler: httpAction(async (ctx, req) => {
     const id = tail(req, "/badge/a/").replace(/\.svg$/, "")
     const a = id ? await ctx.runQuery(internal.share.artifact, { id }) : null
-    if (!a) return badge("Abstractor.", "gallery")
+    if (!a) return badge("Abstrctor.", "gallery")
     return badge(
-      "Abstractor.",
+      "Abstrctor.",
       a.weeklyRank ? `#${a.weeklyRank} in ${a.categoryName} this week` : `try it live`
     )
   }),
