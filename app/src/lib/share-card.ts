@@ -83,7 +83,7 @@ export type CardInput = {
   /** Creator card: a short numbered list shown under the title. */
   list?: string[]
   listLabel?: string
-  /** Where the card points, e.g. "abstractor.vercel.app/a/…". */
+  /** Where the card points, e.g. "abstrctor.com/a/…". */
   footer: string
   image: { url: string | null; hues: [number, number]; mono: boolean; initials: string; round: boolean }
 }
@@ -296,7 +296,7 @@ export async function drawCard(input: CardInput, themeKey: ThemeKey): Promise<HT
   ctx.fillStyle = t.ink
   ctx.textAlign = "left"
   ctx.font = `800 64px ${HEADING}`
-  ctx.fillText("Abstractor.", M, 134)
+  ctx.fillText("Abstrctor.", M, 134)
 
   // The checker frame with the cover (or avatar) inside it.
   const FX = M

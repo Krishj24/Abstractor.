@@ -70,7 +70,7 @@ export const record = mutation({
 /**
  * Public: the visitor launched the artifact (used it in the frame, or clicked through to its
  * own tab). Marks today's visit, once; it earns a small bonus on the boards, so sites that can
- * only open in their own tab aren't ranked below ones that run inside Abstractor.
+ * only open in their own tab aren't ranked below ones that run inside Abstrctor.
  */
 export const markOpened = mutation({
   args: { artifactId: v.id("artifacts"), deviceId: deviceIdArg },

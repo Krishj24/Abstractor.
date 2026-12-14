@@ -15,7 +15,7 @@ export function RankBadge({ artifactId }: { artifactId: string }) {
   const [copied, setCopied] = React.useState(false)
   const img = `${httpOrigin()}/badge/a/${artifactId}.svg`
   const link = `${window.location.origin}/a/${artifactId}?ref=badge`
-  const markdown = `[![On Abstractor](${img})](${link})`
+  const markdown = `[![On Abstrctor](${img})](${link})`
 
   const copy = async () => {
     try {
@@ -31,7 +31,7 @@ export function RankBadge({ artifactId }: { artifactId: string }) {
   return (
     <div className="space-y-2">
       <p className="font-mono text-xs text-muted-foreground uppercase">Live badge for a README</p>
-      <img src={img} alt="Abstractor rank badge" className="h-5" />
+      <img src={img} alt="Abstrctor rank badge" className="h-5" />
       <Button variant="outline" size="sm" className="rounded-full" onClick={copy}>
         {copied ? <CheckIcon /> : <CopyIcon />} Copy Markdown
       </Button>

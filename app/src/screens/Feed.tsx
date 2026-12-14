@@ -192,7 +192,7 @@ export default function Feed() {
                     className="w-72 shrink-0 md:w-80"
                     covers={r.covers}
                     title={r.category.name}
-                    meta={`${r.count}${r.more ? "+" : ""} thing${r.count === 1 && !r.more ? "" : "s"} · picked by Abstractor`}
+                    meta={`${r.count}${r.more ? "+" : ""} thing${r.count === 1 && !r.more ? "" : "s"} · picked by Abstrctor`}
                     to={`/drift?cat=${r.category.slug}`}
                   />
                 ))}

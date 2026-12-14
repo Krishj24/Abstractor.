@@ -88,13 +88,13 @@ export default function Profile() {
               {person.status === "active" && (
                 <ShareButton
                   path={`/u/${person.handle}`}
-                  title={`${person.name} on Abstractor`}
+                  title={`${person.name} on Abstrctor`}
                   text={
                     isMe
                       ? overall
-                        ? `I'm #${overall} on the Abstractor creators chart. Here's what I've built:`
-                        : "Here's what I've built, on Abstractor:"
-                      : `${person.name} builds fun things. See them on Abstractor:`
+                        ? `I'm #${overall} on the Abstrctor creators chart. Here's what I've built:`
+                        : "Here's what I've built, on Abstrctor:"
+                      : `${person.name} builds fun things. See them on Abstrctor:`
                   }
                 />
               )}
@@ -109,7 +109,7 @@ export default function Profile() {
                     )
                   }
                   path={`/u/${person.handle}`}
-                  filename={`abstractor-${person.handle}`}
+                  filename={`abstrctor-${person.handle}`}
                   label={isMe ? "Share my card" : "Card"}
                 />
               )}

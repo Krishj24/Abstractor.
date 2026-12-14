@@ -265,7 +265,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
             <Alert>
               <CheckCircle2Icon />
               <AlertTitle>It embeds.</AlertTitle>
-              <AlertDescription>People can use it right on its Abstractor page.</AlertDescription>
+              <AlertDescription>People can use it right on its Abstrctor page.</AlertDescription>
             </Alert>
           )}
           {check === "blocked" && (
@@ -292,7 +292,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
               <div className="flex items-start gap-3">
                 <RadioGroupItem value="embed" id="mode-embed" disabled={check !== "embeds"} className="mt-0.5" />
                 <Label htmlFor="mode-embed" className="flex-col items-start gap-0.5 font-normal">
-                  <span className="font-medium">Run it inside Abstractor</span>
+                  <span className="font-medium">Run it inside Abstrctor</span>
                   <span className="text-muted-foreground">
                     {check === "embeds" ? "People use it right on its page." : "Available once the site allows embedding."}
                   </span>

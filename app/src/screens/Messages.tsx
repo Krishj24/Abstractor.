@@ -326,7 +326,7 @@ function Thread({ handle, keys }: { handle: string; keys: Keys }) {
         </p>
       ) : !thread.canReceive ? (
         <p className="border-t p-4 text-center text-sm text-muted-foreground">
-          {thread.person.name} hasn't opened Abstractor since chat was added, so
+          {thread.person.name} hasn't opened Abstrctor since chat was added, so
           they can't receive messages yet.
         </p>
       ) : (
