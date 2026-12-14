@@ -5,6 +5,8 @@ import { reportReason } from "./lib/validators"
 
 /** Distinct open reporters that hide an artifact until the owner reviews it (spec: 5). */
 export const AUTO_HIDE_REPORTS = 5
+/** After a report is dismissed, how long before the same person can report that artifact again. */
+const REPORT_AGAIN_MS = 30 * 24 * 60 * 60 * 1000
 
 /**
  * Member: report an artifact. One open report per person per artifact; you can't report
@@ -30,6 +32,9 @@ export const create = mutation({
       .take(50)
     if (mine.some((r) => r.status === "open"))
       fail("INVALID", "You've already reported this. We'll take a look.")
+    const now = Date.now()
+    if (mine.some((r) => r.status === "dismissed" && now - (r.resolvedAt ?? 0) < REPORT_AGAIN_MS))
+      fail("INVALID", "We looked at your earlier report and left this up.")
 
     await ctx.db.insert("reports", {
       artifactId,

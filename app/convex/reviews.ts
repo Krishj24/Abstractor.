@@ -47,7 +47,7 @@ export const forArtifact = query({
     const out = []
     for (const r of rows) {
       const p = await ctx.db.get(r.reviewerId)
-      if (!p) continue
+      if (!p || p.status !== "active") continue
       out.push({
         _id: r._id,
         stars: r.stars,

@@ -142,6 +142,8 @@ export default defineSchema({
     stars: v.number(), // 1–5
     note: v.string(),
     updatedAt: v.number(),
+    /** Its writer is banned: left out of the artifact's totals until they're unbanned. */
+    excluded: v.optional(v.boolean()),
   })
     .index("by_artifactId_and_reviewerId", ["artifactId", "reviewerId"])
     .index("by_artifactId_and_updatedAt", ["artifactId", "updatedAt"])
@@ -158,7 +160,13 @@ export default defineSchema({
   })
     .index("by_status", ["status"])
     .index("by_artifactId_and_status", ["artifactId", "status"])
-    .index("by_artifactId_and_reporterId", ["artifactId", "reporterId"]),
+    .index("by_artifactId_and_reporterId", ["artifactId", "reporterId"])
+    .index("by_reporterId_and_status", ["reporterId", "status"]),
+
+  /** One row per upload link a member asked for in the last hour (rate limit). */
+  uploadGrants: defineTable({
+    profileId: v.id("profiles"),
+  }).index("by_profileId", ["profileId"]),
 
   /**
    * Private notes left on the Contact page. Only the owner can read them (admin.feedbackList);

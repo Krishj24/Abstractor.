@@ -269,6 +269,15 @@ export const artifactsPage = internalQuery({
   },
 })
 
+/** Banned people's visits, saves and reviews don't count towards any board. */
+async function bannedIds(ctx: QueryCtx) {
+  const rows = await ctx.db
+    .query("profiles")
+    .withIndex("by_status", (q) => q.eq("status", "banned"))
+    .collect()
+  return new Set<string>(rows.map((p) => p._id))
+}
+
 /** One day's visits, a page at a time. */
 export const visitsPage = internalQuery({
   args: { day: v.string(), paginationOpts: paginationOptsValidator },
@@ -277,8 +286,9 @@ export const visitsPage = internalQuery({
       .query("visits")
       .withIndex("by_day", (q) => q.eq("day", day))
       .paginate(paginationOpts)
+    const banned = new Set([...(await bannedIds(ctx))].map((id) => `p:${id}`))
     return {
-      page: res.page.map((r) => ({
+      page: res.page.filter((r) => !banned.has(r.visitorKey)).map((r) => ({
         artifactId: r.artifactId,
         visitorKey: r.visitorKey,
         returning: r.returning,
@@ -298,8 +308,10 @@ export const savesPage = internalQuery({
       .query("saves")
       .withIndex("by_savedAt", (q) => q.gte("savedAt", since))
       .paginate(paginationOpts)
+    const banned = await bannedIds(ctx)
     const page = []
     for (const s of res.page) {
+      if (banned.has(s.ownerId)) continue
       const all = await ctx.db
         .query("saves")
         .withIndex("by_ownerId_and_artifactId", (q) =>
@@ -321,8 +333,9 @@ export const reviewsPage = internalQuery({
       .query("reviews")
       .withIndex("by_updatedAt", (q) => q.gte("updatedAt", since))
       .paginate(paginationOpts)
+    const banned = await bannedIds(ctx)
     return {
-      page: res.page.map((r) => ({
+      page: res.page.filter((r) => !banned.has(r.reviewerId)).map((r) => ({
         artifactId: r.artifactId,
         reviewerId: r.reviewerId,
         stars: r.stars,
