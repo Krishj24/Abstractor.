@@ -389,7 +389,7 @@ export default function Landing() {
         <TooltipContent side="left">This week's charts</TooltipContent>
       </Tooltip>
 
-      {/* Blob sits on top of the tagline; drag it off and it drops to the floor of the room. */}
+      {/* ABs sits on top of the tagline; drag it off and it drops to the floor of the room. */}
       <Mascot ground={16} perch="[data-blob-perch]" />
     </div>
   )
