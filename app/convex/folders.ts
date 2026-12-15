@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type QueryCtx } from "./_generated/server"
 import { artifactCard, canSee, toCard } from "./artifacts"
 import { fail, getViewer, requireMember } from "./lib/auth"
+import { keepFirstDate } from "./lib/firstDates"
 import {
   FOLDERS_MAX,
   cleanFolderName,
@@ -186,6 +187,7 @@ export const remove = mutation({
         )
         .take(2)
       if (elsewhere.some((o) => o.folderId !== f._id)) {
+        await keepFirstDate(ctx, "save", viewer._id, s.artifactId, s.savedAt)
         await ctx.db.delete(s._id)
       } else {
         // Keep savedAt: moving folders isn't a new save.

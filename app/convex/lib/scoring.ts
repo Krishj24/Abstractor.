@@ -5,7 +5,7 @@ import { utcDay } from "./visitor"
 // An artifact's score in a window:
 //   first-time visitor-day × 1  +  returning visitor-day × 10  (+2 if they launched it that day)
 //   + each person's first save of it (not the creator's) × 10
-//   + each review last written in the window, by stars (5★ +20 … 1★ −20).
+//   + each review first written in the window, by stars (5★ +20 … 1★ −20).
 // Visits are already one row per visitor per artifact per day, and creators' own visits are
 // never recorded. Creators can't review their own work; their own saves are skipped here.
 

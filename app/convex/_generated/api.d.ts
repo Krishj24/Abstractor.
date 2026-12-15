@@ -22,6 +22,7 @@ import type * as follows from "../follows.js";
 import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_cards from "../lib/cards.js";
+import type * as lib_firstDates from "../lib/firstDates.js";
 import type * as lib_folders from "../lib/folders.js";
 import type * as lib_mix from "../lib/mix.js";
 import type * as lib_relink from "../lib/relink.js";
@@ -62,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/auth": typeof lib_auth;
   "lib/cards": typeof lib_cards;
+  "lib/firstDates": typeof lib_firstDates;
   "lib/folders": typeof lib_folders;
   "lib/mix": typeof lib_mix;
   "lib/relink": typeof lib_relink;

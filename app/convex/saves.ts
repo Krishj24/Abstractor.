@@ -2,6 +2,7 @@ import { v } from "convex/values"
 import type { Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx } from "./_generated/server"
 import { fail, getViewer, requireMember } from "./lib/auth"
+import { keepFirstDate } from "./lib/firstDates"
 import {
   FOLDERS_MAX,
   cleanFolderName,
@@ -14,7 +15,7 @@ import { folderColor } from "./lib/validators"
 
 // Saves: an artifact in one or more of the caller's own folders (one row per folder).
 // Scoring (Phase 5) counts a save like a return visit once per (ownerId, artifactId),
-// using the earliest savedAt, and ignores saves by the artifact's own creator.
+// using the first day it was saved (lib/firstDates.ts), and ignores saves by the artifact's own creator.
 
 /** How many saved artifacts `mine` reports (bookmark fill state across the gallery). */
 const MINE_MAX = 2000
@@ -104,6 +105,7 @@ export const setFolders = mutation({
     const now = Date.now()
     for (const s of current) {
       if (!wanted.has(s.folderId)) {
+        await keepFirstDate(ctx, "save", viewer._id, artifactId, s.savedAt)
         await ctx.db.delete(s._id)
         await ctx.db.patch(s.folderId, { updatedAt: now })
       }
