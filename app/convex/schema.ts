@@ -214,6 +214,14 @@ export default defineSchema({
     .index("by_artifactId_and_savedAt", ["artifactId", "savedAt"])
     .index("by_savedAt", ["savedAt"]),
 
+  /** When a removed save or review was first made (see lib/firstDates.ts). */
+  firstDates: defineTable({
+    profileId: v.id("profiles"),
+    artifactId: v.id("artifacts"),
+    kind: v.union(v.literal("save"), v.literal("review")),
+    at: v.number(),
+  }).index("by_profileId_and_artifactId_and_kind", ["profileId", "artifactId", "kind"]),
+
   /** Daily board ranks, one row per ranked entry, for "movement since last period". */
   boardSnapshots: defineTable({
     board,

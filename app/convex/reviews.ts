@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import { canSee } from "./artifacts"
 import { fail, getActiveMember, getViewer, requireMember } from "./lib/auth"
+import { keepFirstDate } from "./lib/firstDates"
 import { profileKey } from "./lib/visitor"
 import { bumpTaste } from "./taste"
 
@@ -155,6 +156,7 @@ export const remove = mutation({
     const r = await ctx.db.get(reviewId)
     if (!r) return null // already gone
     if (r.reviewerId !== viewer._id) fail("FORBIDDEN", "That isn't your review.")
+    await keepFirstDate(ctx, "review", viewer._id, r.artifactId, r._creationTime)
     await ctx.db.delete(r._id)
     const a = await ctx.db.get(r.artifactId)
     if (a) {

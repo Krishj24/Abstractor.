@@ -12,6 +12,7 @@ import {
 import { canSee } from "./artifacts"
 import { getActiveMember } from "./lib/auth"
 import { artifactCard, toCard } from "./lib/cards"
+import { firstDate } from "./lib/firstDates"
 import {
   dayStart,
   daysAgo,
@@ -318,14 +319,18 @@ export const savesPage = internalQuery({
           q.eq("ownerId", s.ownerId).eq("artifactId", s.artifactId)
         )
         .take(100)
-      const firstSavedAt = Math.min(s.savedAt, ...all.map((x) => x.savedAt))
+      const current = Math.min(s.savedAt, ...all.map((x) => x.savedAt))
+      const firstSavedAt = await firstDate(ctx, "save", s.ownerId, s.artifactId, current)
       page.push({ artifactId: s.artifactId, ownerId: s.ownerId, firstSavedAt })
     }
     return { page, isDone: res.isDone, continueCursor: res.continueCursor }
   },
 })
 
-/** Reviews last written since `since`, a page at a time. */
+/**
+ * Reviews written or edited since `since`, a page at a time, each with when that person first
+ * reviewed the artifact.
+ */
 export const reviewsPage = internalQuery({
   args: { since: v.number(), paginationOpts: paginationOptsValidator },
   handler: async (ctx, { since, paginationOpts }) => {
@@ -334,13 +339,18 @@ export const reviewsPage = internalQuery({
       .withIndex("by_updatedAt", (q) => q.gte("updatedAt", since))
       .paginate(paginationOpts)
     const banned = await bannedIds(ctx)
-    return {
-      page: res.page.filter((r) => !banned.has(r.reviewerId)).map((r) => ({
+    const page = []
+    for (const r of res.page) {
+      if (banned.has(r.reviewerId)) continue
+      page.push({
         artifactId: r.artifactId,
         reviewerId: r.reviewerId,
         stars: r.stars,
-        updatedAt: r.updatedAt,
-      })),
+        firstAt: await firstDate(ctx, "review", r.reviewerId, r.artifactId, r._creationTime),
+      })
+    }
+    return {
+      page,
       isDone: res.isDone,
       continueCursor: res.continueCursor,
     }
@@ -537,11 +547,11 @@ export const recompute = internalAction({
       cursor = res.continueCursor
     }
 
-    // Reviews, on the day they were last written.
+    // Reviews, on the day they were first written; a later edit changes the stars, not the day.
     cursor = null
     for (;;) {
       const res: {
-        page: { artifactId: Id<"artifacts">; reviewerId: Id<"profiles">; stars: number; updatedAt: number }[]
+        page: { artifactId: Id<"artifacts">; reviewerId: Id<"profiles">; stars: number; firstAt: number }[]
         isDone: boolean
         continueCursor: string
       } = await ctx.runQuery(internal.boards.reviewsPage, {
@@ -551,7 +561,8 @@ export const recompute = internalAction({
       for (const r of res.page) {
         const m = meta.get(r.artifactId)
         if (!m || r.reviewerId === m.creatorId) continue
-        add(r.artifactId, daysAgo(today, utcDay(r.updatedAt)), reviewWeight(r.stars))
+        if (r.firstAt < since) continue // first written before the window
+        add(r.artifactId, daysAgo(today, utcDay(r.firstAt)), reviewWeight(r.stars))
       }
       if (res.isDone) break
       cursor = res.continueCursor
