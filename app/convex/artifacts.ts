@@ -35,6 +35,13 @@ function cleanTryNote(raw: string | undefined) {
 }
 const COVER_MAX_BYTES = 5 * 1024 * 1024
 
+// Limits on members (not the owner), so one account can't flood the gallery or the storage.
+const POSTS_PER_HOUR = 10
+const POSTS_PER_DAY = 20
+/** A post uses two (cover and thumbnail). */
+const UPLOADS_PER_HOUR = 30
+const HOUR_MS = 60 * 60 * 1000
+
 export const isActiveOwner = (p: Doc<"profiles"> | null) =>
   p?.role === "owner" && p.status === "active"
 
@@ -165,12 +172,49 @@ async function requireArtifact(ctx: MutationCtx, id: Id<"artifacts">) {
   return { viewer, a }
 }
 
+/** Deleted posts count too, or deleting and reposting would get round the limit. */
+async function checkPostLimit(ctx: MutationCtx, creator: Doc<"profiles">) {
+  if (isActiveOwner(creator)) return
+  const now = Date.now()
+  const times: number[] = []
+  for (const status of ["live", "hidden", "deleted"] as const) {
+    const rows = await ctx.db
+      .query("artifacts")
+      .withIndex("by_creatorId_and_status", (q) =>
+        q.eq("creatorId", creator._id).eq("status", status)
+      )
+      .order("desc")
+      .take(POSTS_PER_DAY)
+    times.push(...rows.map((a) => a._creationTime))
+  }
+  const within = (ms: number) => times.filter((t) => now - t < ms).length
+  if (within(24 * HOUR_MS) >= POSTS_PER_DAY)
+    fail("INVALID", "Okay, show-off. More tomorrow.")
+  if (within(HOUR_MS) >= POSTS_PER_HOUR)
+    fail("INVALID", "You've posted a lot in the last hour. Try again a bit later.")
+}
+
 /** Member: a signed upload URL for a cover image. */
 export const generateUploadUrl = mutation({
   args: {},
   returns: v.string(),
   handler: async (ctx) => {
-    await requireMember(ctx)
+    const viewer = await requireMember(ctx)
+    if (!isActiveOwner(viewer)) {
+      const grants = await ctx.db
+        .query("uploadGrants")
+        .withIndex("by_profileId", (q) => q.eq("profileId", viewer._id))
+        .take(UPLOADS_PER_HOUR * 2)
+      const now = Date.now()
+      let recent = 0
+      for (const g of grants) {
+        if (now - g._creationTime < HOUR_MS) recent++
+        else await ctx.db.delete(g._id)
+      }
+      if (recent >= UPLOADS_PER_HOUR)
+        fail("INVALID", "That's a lot of uploads. Try again in an hour.")
+      await ctx.db.insert("uploadGrants", { profileId: viewer._id })
+    }
     return await ctx.storage.generateUploadUrl()
   },
 })
@@ -191,6 +235,7 @@ export const create = mutation({
   returns: v.id("artifacts"),
   handler: async (ctx, args) => {
     const viewer = await requireMember(ctx)
+    await checkPostLimit(ctx, viewer)
     const url = cleanUrl(args.url)
     const title = cleanText(args.title, "title", TITLE_MAX)
     const pitch = cleanText(args.pitch, "pitch", PITCH_MAX)

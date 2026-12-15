@@ -1,11 +1,17 @@
 import { paginationOptsValidator, paginationResultValidator } from "convex/server"
 import { v } from "convex/values"
 import type { Doc, Id } from "./_generated/dataModel"
-import { mutation, query, type MutationCtx } from "./_generated/server"
+import {
+  internalMutation,
+  mutation,
+  query,
+  type MutationCtx,
+} from "./_generated/server"
 import { checkUpload, THUMB_MAX_BYTES } from "./artifacts"
 import { latestRuns } from "./boards"
 import { fail, requireOwner } from "./lib/auth"
 import { artifactCard, toCard } from "./lib/cards"
+import { AUTO_HIDE_REPORTS } from "./reports"
 import { feedbackTopic, folderColor, profileStatus, reportReason, role } from "./lib/validators"
 
 // Owner-only moderation and category management. EVERY function here starts with
@@ -51,6 +57,66 @@ async function requireArtifact(ctx: MutationCtx, id: Id<"artifacts">) {
   return a
 }
 
+/** Add (+1) or take away (-1) one review in an artifact's totals. */
+async function countReview(ctx: MutationCtx, r: Doc<"reviews">, sign: 1 | -1) {
+  const a = await ctx.db.get(r.artifactId)
+  if (!a || a.status === "deleted") return
+  await ctx.db.patch(a._id, {
+    reviewCount: Math.max(0, a.reviewCount + sign),
+    starSum: Math.max(0, a.starSum + sign * r.stars),
+  })
+}
+
+const reviewsBy = (ctx: MutationCtx, id: Id<"profiles">) =>
+  ctx.db
+    .query("reviews")
+    .withIndex("by_reviewerId", (q) => q.eq("reviewerId", id))
+    .take(1000)
+
+/**
+ * Take a banned person's weight off other people's work: their reviews leave the totals, and
+ * the reports they filed are dropped (lifting an auto-hide that no longer has enough). Their
+ * visits and saves are skipped by the board job. Safe to run more than once.
+ */
+async function removeInfluence(
+  ctx: MutationCtx,
+  profileId: Id<"profiles">,
+  owner?: Doc<"profiles">
+) {
+  for (const r of await reviewsBy(ctx, profileId)) {
+    if (r.excluded) continue
+    await ctx.db.patch(r._id, { excluded: true })
+    await countReview(ctx, r, -1)
+  }
+
+  const open = await ctx.db
+    .query("reports")
+    .withIndex("by_reporterId_and_status", (q) =>
+      q.eq("reporterId", profileId).eq("status", "open")
+    )
+    .take(QUEUE_SCAN)
+  const now = Date.now()
+  for (const report of open) {
+    await ctx.db.patch(report._id, {
+      status: "dismissed",
+      resolvedAt: now,
+      resolvedBy: owner?._id,
+    })
+    const a = await ctx.db.get(report.artifactId)
+    if (!a || a.status === "deleted") continue
+    const openReportCount = Math.max(0, a.openReportCount - 1)
+    const patch: Partial<Doc<"artifacts">> = { openReportCount }
+    if (a.status === "hidden" && a.autoHidden && openReportCount < AUTO_HIDE_REPORTS) {
+      const creator = await ctx.db.get(a.creatorId)
+      if (creator?.status === "banned") patch.hiddenByBan = true
+      else patch.status = "live"
+      patch.autoHidden = false
+      patch.updatedAt = now
+    }
+    await ctx.db.patch(a._id, patch)
+  }
+}
+
 /** Ban a member: profile banned, open reports on their artifacts actioned, live artifacts hidden. */
 async function banProfile(
   ctx: MutationCtx,
@@ -62,6 +128,7 @@ async function banProfile(
   if (p._id === owner._id) fail("INVALID", "You can't ban yourself.")
   if (p.role === "owner") fail("FORBIDDEN", "Admins can't be banned.")
   if (p.status !== "banned") await ctx.db.patch(p._id, { status: "banned" })
+  await removeInfluence(ctx, p._id, owner)
 
   const now = Date.now()
   for (const status of ["live", "hidden"] as const) {
@@ -596,6 +663,12 @@ export const unban = mutation({
     const p = await ctx.db.get(profileId)
     if (!p) fail("NOT_FOUND", "That person doesn't exist.")
     if (p.status !== "active") await ctx.db.patch(p._id, { status: "active" })
+    // Their reviews count again. Reports dropped by the ban stay dropped.
+    for (const r of await reviewsBy(ctx, p._id)) {
+      if (!r.excluded) continue
+      await ctx.db.patch(r._id, { excluded: undefined })
+      await countReview(ctx, r, 1)
+    }
     const hidden = await ctx.db
       .query("artifacts")
       .withIndex("by_creatorId_and_status", (q) =>
@@ -614,6 +687,23 @@ export const unban = mutation({
         )
     )
     return null
+  },
+})
+
+/**
+ * Run once after deploying, for people banned before bans removed their influence:
+ * npx convex run admin:reapplyBans --prod
+ */
+export const reapplyBans = internalMutation({
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const banned = await ctx.db
+      .query("profiles")
+      .withIndex("by_status", (q) => q.eq("status", "banned"))
+      .take(200)
+    for (const p of banned) await removeInfluence(ctx, p._id)
+    return banned.length
   },
 })
 
