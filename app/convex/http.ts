@@ -107,6 +107,35 @@ http.route({
   }),
 })
 
+// /sitemap.xml for search engines. app/vercel.json rewrites abstrctor.com/sitemap.xml here.
+// Lists the public pages, every live artifact and its creator's profile.
+const STATIC_PAGES = ["/", "/feed", "/boards", "/contact", "/privacy"]
+
+http.route({
+  path: "/sitemap.xml",
+  method: "GET",
+  handler: httpAction(async (ctx) => {
+    const { artifacts, profiles } = await ctx.runQuery(internal.share.sitemap, {})
+    const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+    const entry = (path: string, lastmod?: number) =>
+      `<url><loc>${esc(site() + path)}</loc>${lastmod ? `<lastmod>${day(lastmod)}</lastmod>` : ""}</url>`
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${[
+  ...STATIC_PAGES.map((p) => entry(p)),
+  ...artifacts.map((a) => entry(`/a/${encodeURIComponent(a.id)}`, a.updatedAt)),
+  ...profiles.map((p) => entry(`/u/${encodeURIComponent(p.handle)}`, p.updatedAt)),
+].join("\n")}
+</urlset>`
+    return new Response(xml, {
+      headers: {
+        "Content-Type": "application/xml; charset=utf-8",
+        "Cache-Control": "public, max-age=3600",
+      },
+    })
+  }),
+})
+
 /** A flat two-part badge, shields-style. Widths are estimated from character counts. */
 function badge(left: string, right: string) {
   const w = (s: string) => Math.round(s.length * 6.6 + 20)

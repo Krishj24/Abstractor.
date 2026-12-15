@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "../../convex/_generated/api"
+import { usePageMeta } from "@/lib/page-meta"
 
 type Tab = "rising" | "weekly" | "monthly" | "creators"
 type BoardRow = FunctionReturnType<typeof api.boards.get>["rows"][number]
@@ -54,6 +55,7 @@ function Spotlight({ row, tab }: { row: ArtifactRow; tab: Tab }) {
 }
 
 export default function Leaderboards() {
+  usePageMeta({ title: "Leaderboards: what's rising this week", description: "Weekly, monthly and new-hit rankings of artifacts and their creators on Abstrctor, by visits and reviews.", path: "/boards" })
   const [tab, setTab] = React.useState<Tab>("weekly")
   const [category, setCategory] = React.useState<string>("all")
   const [showAll, setShowAll] = React.useState(false)

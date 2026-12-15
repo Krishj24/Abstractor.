@@ -66,6 +66,7 @@ import { type ReportReason, reportReasons } from "@/lib/reports"
 import { useMutation, useQuery } from "convex/react"
 import { api } from "../../convex/_generated/api"
 import type { Id } from "../../convex/_generated/dataModel"
+import { usePageMeta } from "@/lib/page-meta"
 
 // Phones get a tall frame (a portrait app is cut off in a 16:10 box); wider screens keep 16:10.
 const FRAME_SIZE = "h-[72svh] min-h-[420px] w-full md:h-auto md:min-h-0 md:aspect-[16/10]"
@@ -420,6 +421,15 @@ export default function ArtifactPage() {
   const stats = useQuery(api.boards.artifactStats, artifactId ? { artifactId } : "skip")
   // Count the visit and the time spent (creators' own visits are ignored server-side).
   useVisit(result?.artifact._id, { reportBounce: true })
+  usePageMeta(
+    result
+      ? {
+          title: `${result.artifact.title} by ${result.artifact.creator.name}`,
+          description: result.artifact.pitch,
+          path: `/a/${encodeURIComponent(id)}`,
+        }
+      : { title: result === null ? "Artifact not found" : undefined, noindex: result === null }
+  )
 
   if (result === undefined) {
     return (

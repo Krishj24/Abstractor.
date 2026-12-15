@@ -22,6 +22,15 @@
     <meta name="twitter:description" content="A gallery of things developers and vibe coders built." />
     <meta name="twitter:image" content="https://abstrctor.com/og-image.png" />
     <title>Abstrctor.</title>
+    <!-- Google Analytics (GA4). Page changes inside the app are counted by the stream's
+         "Enhanced measurement" (browser history events), so no per-route code is needed. -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-1JMEP5NGRK"></script>
+    <script>
+      window.dataLayer = window.dataLayer || []
+      function gtag() { dataLayer.push(arguments) }
+      gtag("js", new Date())
+      gtag("config", "G-1JMEP5NGRK")
+    </script>
     <!-- Dark before first paint (no light flash): unless this browser picked light, or "system" and the OS is light. Mirrors ThemeProvider. -->
     <script>
       try {
