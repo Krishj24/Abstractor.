@@ -58,10 +58,16 @@ function Deck({ start, close }: { start: GuideSlide; close: () => void }) {
   const [index, setIndex] = React.useState(startIndex)
   const [api, setApi] = React.useState<CarouselApi>()
   const bar = React.useRef<HTMLSpanElement>(null)
+  // Until they slide once, the deck gives little hints that it slides (a peek, a pulsing arrow).
+  const [moved, setMoved] = React.useState(false)
 
   React.useEffect(() => {
     if (!api) return
-    const onSelect = () => setIndex(api.selectedScrollSnap())
+    const onSelect = () => {
+      setIndex(api.selectedScrollSnap())
+      if (api.selectedScrollSnap() !== startIndex) setMoved(true)
+    }
+    const onGrab = () => setMoved(true)
     // The bar follows your finger, not just the slide you land on.
     const onScroll = () => {
       const progress = Math.min(1, Math.max(0, api.scrollProgress()))
@@ -70,14 +76,16 @@ function Deck({ start, close }: { start: GuideSlide; close: () => void }) {
     onSelect()
     onScroll()
     api.on("select", onSelect)
+    api.on("pointerDown", onGrab)
     api.on("scroll", onScroll)
     api.on("reInit", onScroll)
     return () => {
       api.off("select", onSelect)
+      api.off("pointerDown", onGrab)
       api.off("scroll", onScroll)
       api.off("reInit", onScroll)
     }
-  }, [api])
+  }, [api, startIndex])
 
   const go: Go = (to, reason) => {
     close()
@@ -86,6 +94,7 @@ function Deck({ start, close }: { start: GuideSlide; close: () => void }) {
   }
 
   const last = index === SLIDES.length - 1
+  const hinting = !moved && !last
 
   return (
     <Carousel
@@ -95,16 +104,28 @@ function Deck({ start, close }: { start: GuideSlide; close: () => void }) {
       className="flex min-h-0 flex-1 flex-col [&>[data-slot=carousel-content]]:min-h-0 [&>[data-slot=carousel-content]]:flex-1"
     >
       <div className="px-5 pt-4 pb-3">
-        <p className="pr-8 font-mono text-[0.65rem] tracking-widest text-muted-foreground uppercase">
-          Guide · {index + 1} of {SLIDES.length}
-        </p>
+        <div className="flex items-center justify-between pr-8">
+          <p className="font-mono text-[0.65rem] tracking-widest text-muted-foreground uppercase">
+            Guide · {index + 1} of {SLIDES.length}
+          </p>
+          <p
+            aria-hidden
+            className={cn(
+              "inline-flex items-center gap-1 font-mono text-[0.65rem] tracking-widest text-foreground uppercase transition-opacity duration-500",
+              hinting ? "opacity-100" : "opacity-0"
+            )}
+          >
+            swipe
+            <ArrowRightIcon className="animate-hint-arrow size-3" />
+          </p>
+        </div>
         <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-foreground/10">
           <span ref={bar} className="block h-full origin-left rounded-full bg-glow" />
         </div>
       </div>
       <DialogDescription className="sr-only">Swipe, drag or use the arrow keys to move through the guide.</DialogDescription>
 
-      <CarouselContent className="ml-0 h-full cursor-grab active:cursor-grabbing">
+      <CarouselContent className={cn("ml-0 h-full cursor-grab active:cursor-grabbing", hinting && "animate-guide-peek")}>
         {SLIDES.map(({ id, title, body, Stage, Action, Details }, i) => {
           const active = i === index
           const Title = active ? DialogTitle : "h2"
@@ -173,9 +194,12 @@ function Deck({ start, close }: { start: GuideSlide; close: () => void }) {
             Done
           </Button>
         ) : (
-          <Button size="icon" className="rounded-full" aria-label="Next" onClick={() => api?.scrollNext(reduce)}>
-            <ArrowRightIcon />
-          </Button>
+          <div className="relative">
+            {hinting && <span aria-hidden className="animate-invite-ring pointer-events-none absolute inset-0 rounded-full bg-primary/40" />}
+            <Button size="icon" className="relative rounded-full" aria-label="Next" onClick={() => api?.scrollNext(reduce)}>
+              <ArrowRightIcon className={hinting ? "animate-hint-arrow" : undefined} />
+            </Button>
+          </div>
         )}
       </div>
     </Carousel>

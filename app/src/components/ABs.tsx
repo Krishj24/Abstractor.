@@ -2,7 +2,7 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { useSession } from "@/components/session"
 
-// ABs, the paint-drop mascot. It stands on the pinned footer.
+// ABs, the paint-drop character. It stands on the pinned footer.
 // Tap it and it changes to the next colour with a little hop and splash, and says something
 // cheeky. Pick it up and it dangles. Let go and it falls, bounces off the walls,
 // and splats into a puddle if you drop it from high enough.
@@ -28,7 +28,7 @@ const TAP_LINES = [
   "Oh! Hi.",
   "Come on, don't try to press me.",
   "Okay, that tickles.",
-  "Stop poking the mascot!",
+  "Stop poking me!",
   "I'm not a button. ...Okay, a little bit a button.",
   "New colour, who dis?",
   "You really like this, huh?",
@@ -51,6 +51,15 @@ const NUDGES = [
 ]
 const NUDGE_AFTER_MS = 14000
 const GREETED = "abstractor.abs.greeted"
+const MET = "abstractor.abs.met" // set once ABs has introduced itself on this device
+
+/** ABs introducing itself, the first time someone ever shows up. Each line gets a few seconds. */
+const introLines = (name: string | null) => [
+  name ? `Hi ${name}! I'm ABs.` : "Hi! I'm ABs.",
+  "I live down here and keep an eye on the gallery.",
+  "Tap me and I change colour. Drag me and I fly. Hold me and I get a new shape.",
+  "Now go wander. I'll be right here.",
+]
 
 const STORE = "abstractor.blob" // old name, kept so saved colour and shape carry over
 const GRAVITY = 0.7
@@ -250,7 +259,7 @@ function BlobArt({ colour, pose, blink, id, shape }: { colour: string; pose: Pos
  * (`perchAt` of the way along it); pull it off and it drops to the ground, put it back and it stands on it.
  * Without a perch it always starts in the same spot on the ground.
  */
-export function Mascot({
+export function ABs({
   ground = "footer",
   perch,
   perchAt = 0.75,
@@ -277,6 +286,18 @@ export function Mascot({
     setBubble({ text, show: true })
     bubbleTimer.current = window.setTimeout(() => setBubble((b) => ({ ...b, show: false })), ms)
   }, [])
+  /** A run of lines, one after another. Anything else ABs says (a tap, say) cuts it short. */
+  const speakAll = React.useCallback(
+    (lines: string[]) => {
+      const ms = (l: string) => Math.max(2600, 1400 + l.length * 55)
+      const run = (i: number) => {
+        speak(lines[i], ms(lines[i]))
+        if (i < lines.length - 1) bubbleTimer.current = window.setTimeout(() => run(i + 1), ms(lines[i]) + 250)
+      }
+      run(0)
+    },
+    [speak]
+  )
   const shape = React.useMemo(() => blobPath(seed), [seed])
   const shapeRef = React.useRef<number | null>(stored.shape)
 
@@ -375,7 +396,7 @@ export function Mascot({
     }
   }, [floorAt])
 
-  // Place the bubble as soon as it appears or its words change (the mascot may be resting).
+  // Place the bubble as soon as it appears or its words change (ABs may be resting).
   React.useLayoutEffect(() => {
     paint()
   }, [bubble, paint])
@@ -682,10 +703,18 @@ export function Mascot({
         /* nothing to remember with */
       }
       wakeUp()
-      speak(firstName ? `What's up, ${firstName}?` : "Hey, I'm ABs. Go on, click me.", 5200)
+      let met = true
+      try {
+        met = localStorage.getItem(MET) !== null
+        localStorage.setItem(MET, "1")
+      } catch {
+        /* can't remember: just say the short hello */
+      }
+      if (met) speak(firstName ? `What's up, ${firstName}?` : "Hey, I'm ABs. Go on, click me.", 5200)
+      else speakAll(introLines(firstName))
     }, 1400)
     return () => window.clearTimeout(t)
-  }, [isLoading, firstName, wakeUp, speak])
+  }, [isLoading, firstName, wakeUp, speak, speakAll])
 
   const reshape = React.useCallback(() => {
     const s = sim.current
@@ -858,7 +887,7 @@ export function Mascot({
       <button
         ref={rootRef}
         type="button"
-        aria-label="ABs, the paint mascot. Tap to change its colour, drag to pick it up, press and hold for a new shape."
+        aria-label="ABs, the paint-drop. Tap to change its colour, drag to pick it up, press and hold for a new shape."
         title="Tap: colour · Drag: pick up · Hold: new shape"
         className="fixed top-0 left-0 z-40 cursor-grab touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
         style={{ width: SIZE_DESKTOP, height: SIZE_DESKTOP, WebkitTapHighlightColor: "transparent" }}

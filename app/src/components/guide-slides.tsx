@@ -73,14 +73,14 @@ const COMEBACKS = [
   "Fine. Swipe, and prove us wrong.",
 ]
 
-function KnowItAllStage() {
+function KnowItAllStage({ active }: { active: boolean }) {
   const [taps, setTaps] = React.useState(0)
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
       <button
         type="button"
         onClick={() => setTaps((n) => Math.min(n + 1, COMEBACKS.length))}
-        className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn("rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring", active && taps === 0 && "animate-invite")}
       >
         {/* Keyed by the tap count, so it shakes its head every time. */}
         <motion.span
@@ -156,8 +156,9 @@ function DriftStage({ active }: { active: boolean }) {
 }
 
 /** The real thing, not a picture of it: tapping a swatch repaints the whole app. */
-function ColourStage() {
+function ColourStage({ active }: { active: boolean }) {
   const { mood, setMood } = useTheme()
+  const [touched, setTouched] = React.useState(false)
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-4">
       <div className="grid grid-cols-4 gap-3">
@@ -168,9 +169,16 @@ function ColourStage() {
             title={p.name}
             aria-label={`Paint the room ${p.name}`}
             aria-pressed={mood?.mode === "mood" && mood.color.toUpperCase() === p.color}
-            onClick={() => setMood({ mode: "mood", color: p.color })}
-            className="size-10 rounded-full ring-1 ring-foreground/25 transition-transform outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-foreground"
-            style={{ background: p.color }}
+            onClick={() => {
+              setTouched(true)
+              setMood({ mode: "mood", color: p.color })
+            }}
+            className={cn(
+              "size-10 rounded-full ring-1 ring-foreground/25 transition-transform outline-none hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:ring-2 aria-pressed:ring-foreground",
+              active && !touched && "animate-invite"
+            )}
+            // A wave across the swatches, so it's clear each one can be pressed.
+            style={{ background: p.color, animationDelay: `${PRESETS.indexOf(p) * 140}ms` }}
           />
         ))}
       </div>
@@ -192,8 +200,9 @@ function ColourStage() {
   )
 }
 
-function KeepStage() {
+function KeepStage({ active }: { active: boolean }) {
   const [saved, setSaved] = React.useState(false)
+  const [touched, setTouched] = React.useState(false)
   const c = folderClass.sky
   return (
     <div className="flex h-full items-center justify-center">
@@ -201,8 +210,11 @@ function KeepStage() {
         type="button"
         aria-pressed={saved}
         aria-label="Try saving into a folder"
-        onClick={() => setSaved((s) => !s)}
-        className="group relative h-32 w-44 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => {
+          setTouched(true)
+          setSaved((s) => !s)
+        }}
+        className={cn("group relative h-32 w-44 rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-ring", active && !touched && "animate-invite")}
       >
         <span className={cn("absolute top-0 left-3 h-6 w-16 rounded-t-2xl", c.back)} />
         <span className={cn("absolute inset-x-0 top-3 bottom-0 rounded-3xl", c.back)} />

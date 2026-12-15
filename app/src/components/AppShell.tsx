@@ -28,7 +28,7 @@ import { PersonAvatar } from "@/components/gallery-bits"
 import { useSession } from "@/components/session"
 import { HeaderSocial } from "@/components/HeaderSocial"
 import { MoodPicker } from "@/components/MoodPicker"
-import { Mascot } from "@/components/Mascot"
+import { ABs } from "@/components/ABs"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useQuery } from "convex/react"
 import { api } from "../../convex/_generated/api"
@@ -323,7 +323,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <Search open={searchOpen} onOpenChange={setSearchOpen} />
-      <Mascot />
+      <ABs />
     </div>
   )
 }
