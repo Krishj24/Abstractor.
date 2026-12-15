@@ -13,12 +13,18 @@ import {
   notificationKind,
   reportStatus,
   role,
+  siteTheme,
 } from "./lib/validators"
 
 // The whole Abstrctor data model (spec.md › Data model). Single tenant.
 // Day strings are UTC "YYYY-MM-DD". Timestamps are ms since epoch.
 
 export default defineSchema({
+  /** Gallery-wide settings chosen in Admin. At most one row; none means the defaults. */
+  siteSettings: defineTable({
+    theme: siteTheme,
+  }),
+
   /** A person. Created on first sign-in from the WorkOS identity. */
   profiles: defineTable({
     tokenIdentifier: v.string(), // ctx.auth identity.tokenIdentifier

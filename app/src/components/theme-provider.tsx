@@ -5,11 +5,13 @@ import {
   flipState,
   loadMood,
   loadSaved,
+  loadSiteMood,
   MOOD_KEY,
   paintMood,
   persistSaved,
   SAVED_KEY,
   saveMood,
+  saveSiteMood,
   type MoodState,
   type SavedMood,
 } from "@/lib/mood"
@@ -27,9 +29,14 @@ type ThemeProviderProps = {
 type ThemeProviderState = {
   theme: Theme
   setTheme: (theme: Theme) => void
-  /** A visitor's own colours, or null for the stock archive look. */
+  /** A visitor's own colours, or null to take the gallery's default. */
   mood: MoodState | null
   setMood: (mood: MoodState | null) => void
+  /** The gallery's default colours (null = the stock archive look). */
+  siteMood: MoodState | null
+  setSiteMood: (mood: MoodState | null) => void
+  /** The colours actually on screen: their own, else the default. Null = stock. */
+  shownMood: MoodState | null
   /** The person's named moods. */
   saved: SavedMood[]
   setSaved: (saved: SavedMood[]) => void
@@ -107,16 +114,24 @@ export function ThemeProvider({
   disableTransitionOnChange = true,
   ...props
 }: ThemeProviderProps) {
-  const [theme, setThemeState] = React.useState<Theme>(() => {
+  /** The lights setting this browser chose itself, if it ever did. */
+  const [picked, setPicked] = React.useState<Theme | null>(() => {
     const storedTheme = localStorage.getItem(storageKey)
-    if (isTheme(storedTheme)) {
-      return storedTheme
-    }
-
-    return defaultTheme
+    return isTheme(storedTheme) ? storedTheme : null
   })
+  const theme = picked ?? defaultTheme
 
   const [mood, setMoodState] = React.useState<MoodState | null>(loadMood)
+
+  const [siteMood, setSiteMood] = React.useState<MoodState | null>(loadSiteMood)
+
+  // The default look keeps its colours, but follows this browser's lights pick if it made one.
+  const shownMood = React.useMemo(() => {
+    if (mood) return mood
+    if (!siteMood) return null
+    const wantsDark = picked === "dark" ? true : picked === "light" ? false : null
+    return wantsDark === null || wantsDark === buildFromState(siteMood).dark ? siteMood : flipState(siteMood)
+  }, [mood, siteMood, picked])
 
   const [saved, setSavedState] = React.useState<SavedMood[]>(loadSaved)
   const setSaved = React.useCallback((next: SavedMood[]) => {
@@ -132,7 +147,7 @@ export function ThemeProvider({
   const setTheme = React.useCallback(
     (nextTheme: Theme) => {
       localStorage.setItem(storageKey, nextTheme)
-      setThemeState(nextTheme)
+      setPicked(nextTheme)
     },
     [storageKey]
   )
@@ -158,18 +173,20 @@ export function ThemeProvider({
 
   // A mood paints inline variables over whichever theme is active; no mood, the theme rules.
   React.useLayoutEffect(() => {
-    if (mood) {
-      // Re-save so the copy index.html paints from matches the current colour rules.
-      saveMood(mood)
-      paintMood(buildFromState(mood))
+    const built = shownMood ? buildFromState(shownMood) : null
+    // Re-save so the copies index.html paints from match the current colour rules.
+    if (mood) saveMood(mood)
+    saveSiteMood(siteMood, mood ? null : built)
+    if (built) {
+      paintMood(built)
       return
     }
     clearMood()
     applyTheme(theme)
-  }, [mood, theme, applyTheme])
+  }, [mood, siteMood, shownMood, theme, applyTheme])
 
   React.useEffect(() => {
-    if (mood || theme !== "system") {
+    if (shownMood || theme !== "system") {
       return undefined
     }
 
@@ -183,10 +200,10 @@ export function ThemeProvider({
     return () => {
       mediaQuery.removeEventListener("change", handleChange)
     }
-  }, [mood, theme, applyTheme])
+  }, [shownMood, theme, applyTheme])
 
-  const isDark = mood
-    ? buildFromState(mood).dark
+  const isDark = shownMood
+    ? buildFromState(shownMood).dark
     : theme === "dark" || (theme === "system" && getSystemTheme() === "dark")
 
   const flipLights = React.useCallback(() => {
@@ -194,19 +211,8 @@ export function ThemeProvider({
       setMood(flipState(mood))
       return
     }
-    setThemeState((currentTheme) => {
-      const nextTheme =
-        currentTheme === "dark"
-          ? "light"
-          : currentTheme === "light"
-            ? "dark"
-            : getSystemTheme() === "dark"
-              ? "light"
-              : "dark"
-      localStorage.setItem(storageKey, nextTheme)
-      return nextTheme
-    })
-  }, [mood, setMood, storageKey])
+    setTheme(isDark ? "light" : "dark")
+  }, [mood, setMood, isDark, setTheme])
 
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -256,12 +262,7 @@ export function ThemeProvider({
         return
       }
 
-      if (isTheme(event.newValue)) {
-        setThemeState(event.newValue)
-        return
-      }
-
-      setThemeState(defaultTheme)
+      setPicked(isTheme(event.newValue) ? event.newValue : null)
     }
 
     window.addEventListener("storage", handleStorageChange)
@@ -269,7 +270,7 @@ export function ThemeProvider({
     return () => {
       window.removeEventListener("storage", handleStorageChange)
     }
-  }, [defaultTheme, storageKey])
+  }, [storageKey])
 
   const value = React.useMemo(
     () => ({
@@ -277,12 +278,15 @@ export function ThemeProvider({
       setTheme,
       mood,
       setMood,
+      siteMood,
+      setSiteMood,
+      shownMood,
       saved,
       setSaved,
       isDark,
       flipLights,
     }),
-    [theme, setTheme, mood, setMood, saved, setSaved, isDark, flipLights]
+    [theme, setTheme, mood, setMood, siteMood, shownMood, saved, setSaved, isDark, flipLights]
   )
 
   return (

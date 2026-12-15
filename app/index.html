@@ -29,7 +29,10 @@
         var light = t === "light" || (t === "system" && !matchMedia("(prefers-color-scheme: dark)").matches)
         document.documentElement.classList.add(light ? "light" : "dark")
         // A visitor's own mood (see src/lib/mood.ts) wins over the theme, before anything paints.
-        var m = JSON.parse(localStorage.getItem("mood-css") || "null")
+        // Without one, the gallery's default look from last visit (set in Admin) is used.
+        // A first visit gets the brand colours (computed from BRAND_THEME in convex/lib/colours.ts).
+        var brand = '{"dark":true,"ownRoom":true,"vars":{"--room":"#366791","--room-foreground":"#F8E7C6","--room-muted-foreground":"#F8E7C6","--background":"#1B3449","--board":"#4C0000","--foreground":"#F8E7C6","--card":"#06071C","--card-foreground":"#F8E7C6","--popover":"#121327","--popover-foreground":"#F8E7C6","--primary":"#F8E7C6","--primary-foreground":"#4C0000","--secondary":"#5A1210","--secondary-foreground":"#F8E7C6","--muted":"#560E0C","--muted-foreground":"#BC9681","--accent":"#5F1916","--accent-foreground":"#F8E7C6","--destructive":"#D26A5F","--border":"rgb(248 231 198 / 12%)","--input":"rgb(248 231 198 / 16%)","--ring":"#8EC9E3","--rise":"#A4BCD4","--fall":"#D26A5F","--glow":"#8EC9E3","--glow-foreground":"#4C0000","--sidebar":"#4C0000","--sidebar-foreground":"#F8E7C6","--sidebar-primary":"#F8E7C6","--sidebar-primary-foreground":"#4C0000","--sidebar-accent":"#5F1916","--sidebar-accent-foreground":"#F8E7C6","--sidebar-border":"rgb(248 231 198 / 10%)","--sidebar-ring":"#8EC9E3"}}'
+        var m = JSON.parse(localStorage.getItem("mood-css") || localStorage.getItem("site-css") || (localStorage.getItem("site-mood") === "null" ? "null" : brand))
         if (m && m.vars) {
           var root = document.documentElement
           for (var k in m.vars) root.style.setProperty(k, m.vars[k])

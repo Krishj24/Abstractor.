@@ -11,6 +11,7 @@ import {
   type MutationCtx,
 } from "./_generated/server"
 import { fail, getViewer, requireMember } from "./lib/auth"
+import { validColours } from "./lib/colours"
 import { ensureDefaultFolder } from "./lib/folders"
 import { claimLegacyProfile } from "./lib/relink"
 import { links, moods, profileStatus, role } from "./lib/validators"
@@ -415,7 +416,6 @@ export const updateMine = mutation({
   },
 })
 
-const HEX_RE = /^#[0-9A-Fa-f]{6}$/
 const MOODS_MAX = 12
 const MOOD_NAME_MAX = 24
 
@@ -432,10 +432,8 @@ export const setMoods = mutation({
       await ctx.db.patch(viewer._id, { moods: undefined })
       return null
     }
-    const colours = (s: (typeof next.saved)[number]["state"] | null) =>
-      s === null ? [] : s.mode === "mood" ? [s.color] : [s.room, s.board, s.card, s.ink, s.accent, s.roomInk ?? s.ink]
-    const all = [next.active, ...next.saved.map((m) => m.state)].flatMap(colours)
-    if (!all.every((c) => HEX_RE.test(c))) fail("INVALID", "Those colours aren't valid.")
+    const states = [...(next.active ? [next.active] : []), ...next.saved.map((m) => m.state)]
+    if (!states.every(validColours)) fail("INVALID", "Those colours aren't valid.")
     if (next.saved.length > MOODS_MAX)
       fail("INVALID", `Keep it to ${MOODS_MAX} saved moods or fewer.`)
     const ids = new Set<string>()

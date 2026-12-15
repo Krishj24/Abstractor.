@@ -182,7 +182,7 @@ function ColourStage() {
       >
         {mood ? (
           <>
-            <RotateCcwIcon className="size-3" /> back to Archive
+            <RotateCcwIcon className="size-3" /> back to default
           </>
         ) : (
           "tap one, the room changes"

@@ -24,6 +24,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { PersonAvatar } from "@/components/gallery-bits"
+import { SiteThemePanel } from "@/components/SiteThemePanel"
 import { useSession } from "@/components/session"
 import { prepareCover, uploadBlob } from "@/lib/cover-image"
 import { relativeDate } from "@/lib/gallery"
@@ -818,6 +819,7 @@ function AdminScreen() {
           <TabsTrigger value="categories" className="rounded-full px-4">Categories</TabsTrigger>
           <TabsTrigger value="people" className="rounded-full px-4">People</TabsTrigger>
           <TabsTrigger value="covers" className="rounded-full px-4">Covers</TabsTrigger>
+          <TabsTrigger value="theme" className="rounded-full px-4">Theme</TabsTrigger>
         </TabsList>
         <TabsContent value="overview" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
           <Overview />
@@ -839,6 +841,9 @@ function AdminScreen() {
         </TabsContent>
         <TabsContent value="covers" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
           <CoversPanel />
+        </TabsContent>
+        <TabsContent value="theme" className="animate-in duration-500 fade-in slide-in-from-bottom-2">
+          <SiteThemePanel />
         </TabsContent>
       </Tabs>
     </div>
