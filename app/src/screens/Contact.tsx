@@ -12,6 +12,7 @@ import { useSession } from "@/components/session"
 import { run } from "@/lib/errors"
 import { cn } from "@/lib/utils"
 import { api } from "../../convex/_generated/api"
+import { usePageMeta } from "@/lib/page-meta"
 
 // How to reach the person who runs Abstrctor. Public, because "I want to talk to someone"
 // shouldn't need an account. Two doors: a private message in the app (no setup, needs a
@@ -132,6 +133,7 @@ function LeaveANote() {
 const CONTACT_EMAIL = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || ""
 
 export default function Contact() {
+  usePageMeta({ title: "Contact", description: "Get in touch with the Abstrctor team or leave a note.", path: "/contact" })
   const owner = useQuery(api.profiles.owner)
   const { viewer, requireSignIn } = useSession()
   const navigate = useNavigate()

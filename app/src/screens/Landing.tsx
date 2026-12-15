@@ -14,6 +14,7 @@ import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
 import { shuffle } from "@/lib/gallery"
 import { hasSeenGuide, useGuide } from "@/lib/guide"
+import { usePageMeta } from "@/lib/page-meta"
 import { api } from "../../convex/_generated/api"
 import type { Doc } from "../../convex/_generated/dataModel"
 
@@ -127,6 +128,7 @@ function PullArrow({ onLaunch, depth }: { onLaunch: () => boolean; depth: Motion
 }
 
 export default function Landing() {
+  usePageMeta({ title: "Abstrctor. A gallery of things developers built", path: "/" })
   const navigate = useNavigate()
   const openGuide = useGuide()
   const { requireSignIn, signIn, viewAs, isLoading } = useSession()

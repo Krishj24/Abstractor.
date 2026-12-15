@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { relativeDate, shuffle } from "@/lib/gallery"
 import { getDeviceId } from "@/lib/device"
 import { toastError } from "@/lib/errors"
+import { usePageMeta } from "@/lib/page-meta"
 import { useConvex, useQuery } from "convex/react"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "../../convex/_generated/api"
@@ -46,6 +47,11 @@ const copy = {
 }
 
 export default function Feed() {
+  usePageMeta({
+    title: "The gallery feed",
+    description: "Browse what developers and vibe coders built: apps, tools, games and experiments you can try live.",
+    path: "/feed",
+  })
   const { requireSignIn, viewer, isLoading: sessionLoading } = useSession()
   const navigate = useNavigate()
   const convex = useConvex()

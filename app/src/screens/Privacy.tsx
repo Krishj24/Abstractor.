@@ -1,5 +1,6 @@
 import * as React from "react"
 import { Link } from "react-router-dom"
+import { usePageMeta } from "@/lib/page-meta"
 
 // Plain-words privacy page. Public, and linked from the front door (Google's sign-in screen
 // asks for it). It describes what the code does: update it when what we store changes.
@@ -18,6 +19,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const list = "list-disc space-y-1 pl-5"
 
 export default function Privacy() {
+  usePageMeta({ title: "Privacy", description: "What Abstrctor collects, why, and how to remove it.", path: "/privacy" })
   return (
     <div className="mx-auto max-w-2xl space-y-8 py-6">
       <div className="space-y-3">

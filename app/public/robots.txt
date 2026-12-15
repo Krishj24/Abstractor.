@@ -1,0 +1,15 @@
+# Everyone, including search and AI crawlers, may read the public gallery.
+# Signed-in screens and the sign-in flow have nothing worth indexing.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /settings
+Disallow: /messages
+Disallow: /folders
+Disallow: /submit
+Disallow: /drift
+Disallow: /callback
+Disallow: /login
+Disallow: /*/edit
+
+Sitemap: https://abstrctor.com/sitemap.xml

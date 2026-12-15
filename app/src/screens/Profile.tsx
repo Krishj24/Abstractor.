@@ -15,6 +15,7 @@ import { useSession } from "@/components/session"
 import { relativeDate } from "@/lib/gallery"
 import { useQuery } from "convex/react"
 import { api } from "../../convex/_generated/api"
+import { usePageMeta } from "@/lib/page-meta"
 
 const LINK_LABELS = [
   ["github", "GitHub"],
@@ -30,6 +31,15 @@ export default function Profile() {
   const ranks = useQuery(api.boards.creatorRank, { handle })
   const social = useQuery(api.follows.status, { handle })
   const [listTab, setListTab] = React.useState<FollowTab | null>(null)
+  usePageMeta(
+    person
+      ? {
+          title: `${person.name} (@${person.handle})`,
+          description: person.bio || `Things ${person.name} built, on Abstrctor.`,
+          path: `/u/${encodeURIComponent(person.handle)}`,
+        }
+      : { title: person === null ? "Profile not found" : undefined, noindex: person === null }
+  )
 
   if (person === undefined) {
     return (

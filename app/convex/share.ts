@@ -81,3 +81,37 @@ export const profile = internalQuery({
     }
   },
 })
+
+/**
+ * Public URLs for /sitemap.xml: live, visible artifacts whose creator is active, and those
+ * creators' profiles. Capped so the query stays small; newest first.
+ */
+export const sitemap = internalQuery({
+  args: {},
+  returns: v.object({
+    artifacts: v.array(v.object({ id: v.string(), updatedAt: v.number() })),
+    profiles: v.array(v.object({ handle: v.string(), updatedAt: v.number() })),
+  }),
+  handler: async (ctx) => {
+    const live = await ctx.db
+      .query("artifacts")
+      .withIndex("by_status_and_postedAt", (q) => q.eq("status", "live"))
+      .order("desc")
+      .take(2000)
+    const creators = new Map<string, Doc<"profiles"> | null>()
+    const artifacts: { id: string; updatedAt: number }[] = []
+    const profiles = new Map<string, number>()
+    for (const a of live) {
+      if (a.autoHidden) continue
+      if (!creators.has(a.creatorId)) creators.set(a.creatorId, await ctx.db.get(a.creatorId))
+      const c = creators.get(a.creatorId)
+      if (!c || c.status !== "active") continue
+      artifacts.push({ id: a._id, updatedAt: a.updatedAt })
+      profiles.set(c.handle, Math.max(profiles.get(c.handle) ?? 0, a.updatedAt))
+    }
+    return {
+      artifacts,
+      profiles: [...profiles].map(([handle, updatedAt]) => ({ handle, updatedAt })),
+    }
+  },
+})
