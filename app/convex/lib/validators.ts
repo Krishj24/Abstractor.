@@ -107,6 +107,18 @@ export const moods = v.object({
   saved: v.array(savedMood),
 })
 
+/**
+ * The look visitors get until they pick their own colours. "brand" is the default,
+ * "profile" follows the owner's mood, "fixed" is one chosen in Admin, "archive" is the
+ * original brown look.
+ */
+export const siteTheme = v.union(
+  v.object({ source: v.literal("brand") }),
+  v.object({ source: v.literal("profile") }),
+  v.object({ source: v.literal("fixed"), name: v.string(), state: moodState }),
+  v.object({ source: v.literal("archive") })
+)
+
 export const notificationKind = v.union(
   v.literal("follow"),
   v.literal("message"),

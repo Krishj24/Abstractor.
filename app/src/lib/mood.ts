@@ -6,6 +6,8 @@
 //                plus an optional sixth for the words that sit straight on the room.
 // Both end up as the same CSS variables, set inline on <html>, which beat :root / .dark.
 
+import { BRAND_THEME } from "../../convex/lib/colours"
+
 export type Rgb = [number, number, number]
 
 export type Inputs = {
@@ -332,6 +334,33 @@ export function saveMood(state: MoodState | null) {
     localStorage.setItem(MOOD_CSS_KEY, JSON.stringify(buildFromState(state)))
   } catch {
     /* private mode / full storage: the mood just won't stick */
+  }
+}
+
+/** The gallery's default look, remembered so the next visit paints it straight away. */
+export const SITE_KEY = "site-mood"
+/** Its computed variables, for index.html (used only when the visitor has no mood of their own). */
+export const SITE_CSS_KEY = "site-css"
+
+/** The brand colours until the server says otherwise; null once Admin has picked the archive look. */
+export function loadSiteMood(): MoodState | null {
+  try {
+    const raw = localStorage.getItem(SITE_KEY)
+    if (raw === "null") return null
+    const parsed: unknown = JSON.parse(raw || "null")
+    return isMoodState(parsed) ? parsed : BRAND_THEME
+  } catch {
+    return BRAND_THEME
+  }
+}
+
+export function saveSiteMood(state: MoodState | null, painted: Built | null) {
+  try {
+    localStorage.setItem(SITE_KEY, JSON.stringify(state))
+    if (!painted) localStorage.removeItem(SITE_CSS_KEY)
+    else localStorage.setItem(SITE_CSS_KEY, JSON.stringify(painted))
+  } catch {
+    /* private mode / full storage: it'll just arrive a moment after load */
   }
 }
 

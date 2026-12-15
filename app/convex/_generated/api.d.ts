@@ -22,6 +22,7 @@ import type * as follows from "../follows.js";
 import type * as http from "../http.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_cards from "../lib/cards.js";
+import type * as lib_colours from "../lib/colours.js";
 import type * as lib_firstDates from "../lib/firstDates.js";
 import type * as lib_folders from "../lib/folders.js";
 import type * as lib_mix from "../lib/mix.js";
@@ -39,6 +40,7 @@ import type * as saves from "../saves.js";
 import type * as search from "../search.js";
 import type * as seed from "../seed.js";
 import type * as share from "../share.js";
+import type * as site from "../site.js";
 import type * as taste from "../taste.js";
 import type * as visits from "../visits.js";
 
@@ -63,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/auth": typeof lib_auth;
   "lib/cards": typeof lib_cards;
+  "lib/colours": typeof lib_colours;
   "lib/firstDates": typeof lib_firstDates;
   "lib/folders": typeof lib_folders;
   "lib/mix": typeof lib_mix;
@@ -80,6 +83,7 @@ declare const fullApi: ApiFromModules<{
   search: typeof search;
   seed: typeof seed;
   share: typeof share;
+  site: typeof site;
   taste: typeof taste;
   visits: typeof visits;
 }>;

@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { GuideProvider } from "@/components/AppGuide"
 import { MoodSync } from "@/components/MoodSync"
+import { SiteThemeSync } from "@/components/SiteThemeSync"
 import { SessionProvider } from "@/components/session"
 import { ChatKeysProvider } from "@/components/chat-keys"
 import { useTheme } from "@/components/theme-provider"
@@ -91,6 +92,7 @@ export function App() {
         <TooltipProvider>
           <SessionProvider>
             <ChatKeysProvider>
+              <SiteThemeSync />
               <MoodSync />
               <GuideProvider>
                 <AnimatedRoutes />
