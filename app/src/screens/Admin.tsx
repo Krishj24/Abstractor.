@@ -549,6 +549,49 @@ const shortDay = (day: string) =>
 
 const signupConfig = { count: { label: "New members", color: "var(--chart-1)" } } satisfies ChartConfig
 const activityConfig = { visitors: { label: "Members active", color: "var(--chart-1)" } } satisfies ChartConfig
+const trafficConfig = {
+  members: { label: "Members", color: "var(--chart-1)" },
+  guests: { label: "Signed out", color: "var(--chart-3)" },
+} satisfies ChartConfig
+
+/** Everyone who opened the site (not just people who opened an artifact), members and not. */
+function Traffic() {
+  const t = useQuery(api.admin.traffic)
+  if (t === undefined) return <Loading />
+  const n = (v: number) => v.toLocaleString() + (t.capped && v >= 5000 ? "+" : "")
+  const split = (w: { members: number; guests: number }) => `${n(w.members)} members · ${n(w.guests)} signed out`
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Stat label="Visitors today" value={n(t.today.visitors)} hint={split(t.today)} />
+        <Stat label="Visitors, 7 days" value={n(t.last7.visitors)} hint={split(t.last7)} />
+        <Stat label="Visitors, 30 days" value={n(t.last30.visitors)} hint={split(t.last30)} />
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>People who opened the site</CardTitle>
+          <CardDescription>
+            Per day, last 7 days (UTC). One browser counts once a day; a member on two browsers counts once.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ChartContainer config={trafficConfig} className="h-48 w-full">
+            <BarChart data={t.days}>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="day" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={shortDay} />
+              <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => shortDay(String(p?.[0]?.payload?.day ?? ""))} />} />
+              <Bar dataKey="members" stackId="v" fill="var(--color-members)" />
+              <Bar dataKey="guests" stackId="v" fill="var(--color-guests)" radius={[3, 3, 0, 0]} />
+            </BarChart>
+          </ChartContainer>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Counted from when this started recording. Browsers that clear their storage count again.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
 
 /** The Monday "This week on Abstrctor" post: top 5, creators tagged, ready to paste. */
 function ChartPostCard() {
@@ -604,6 +647,7 @@ function Overview() {
 
   return (
     <div className="space-y-8">
+      <Traffic />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Accounts" value={n(members.total)} hint={`${members.active} active · ${members.banned} banned`} />
         <Stat label="Joined this week" value={n(members.last7)} hint={`${members.today} today · ${members.last30} in 30 days`} />
