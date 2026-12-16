@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ArtifactCover } from "@/components/ArtifactCover"
 import { Headline } from "@/components/gallery-bits"
 import { MoodPicker } from "@/components/MoodPicker"
-import { Mascot } from "@/components/Mascot"
+import { ABs } from "@/components/ABs"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
@@ -391,8 +391,8 @@ export default function Landing() {
         <TooltipContent side="left">This week's charts</TooltipContent>
       </Tooltip>
 
-      {/* Blob sits on top of the tagline; drag it off and it drops to the floor of the room. */}
-      <Mascot ground={16} perch="[data-blob-perch]" />
+      {/* ABs sits on top of the tagline; drag it off and it drops to the floor of the room. */}
+      <ABs ground={16} perch="[data-blob-perch]" />
     </div>
   )
 }

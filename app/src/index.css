@@ -303,6 +303,86 @@
 @utility animate-nudge {
   animation: nudge 2.4s ease-in-out infinite;
 }
+/* Guide: things that say "touch me" (a pop every few seconds, then a ring), and a peek that shows the deck slides. */
+@keyframes invite-pop {
+  0%,
+  60%,
+  100% {
+    transform: scale(1);
+  }
+  68% {
+    transform: scale(1.09);
+  }
+  76% {
+    transform: scale(0.97);
+  }
+  84% {
+    transform: scale(1.04);
+  }
+  92% {
+    transform: scale(1);
+  }
+}
+@keyframes invite-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.55;
+  }
+  70%,
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+@keyframes guide-peek {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  10% {
+    translate: -34px 0;
+  }
+  22% {
+    translate: 0 0;
+  }
+  30% {
+    translate: -18px 0;
+  }
+  40% {
+    translate: 0 0;
+  }
+}
+@keyframes hint-arrow {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+}
+
+@utility animate-invite {
+  animation: invite-pop 2.8s ease-in-out infinite;
+}
+@utility animate-invite-ring {
+  animation: invite-ring 2.2s ease-out infinite;
+}
+@utility animate-guide-peek {
+  animation: guide-peek 4.5s ease-in-out 0.9s 3;
+}
+@utility animate-hint-arrow {
+  animation: hint-arrow 1s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-invite,
+  .animate-invite-ring,
+  .animate-guide-peek,
+  .animate-hint-arrow {
+    animation: none;
+  }
+}
+
 /* Theme switch: a slow cross-fade of the whole page */
 ::view-transition-old(root),
 ::view-transition-new(root) {

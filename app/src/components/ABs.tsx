@@ -2,10 +2,11 @@ import * as React from "react"
 import { createPortal } from "react-dom"
 import { useSession } from "@/components/session"
 
-// Blob, the paint-drop mascot. It stands on the pinned footer.
-// Tap it and it changes to the next colour with a little hop and splash.
-// Pick it up and it dangles. Let go and it falls, bounces off the walls,
+// ABs, the paint-drop character. It stands on the pinned footer.
+// Tap it and it changes to the next colour with a little hop and splash, and says something
+// cheeky. Pick it up and it dangles. Let go and it falls, bounces off the walls,
 // and splats into a puddle if you drop it from high enough.
+// It greets each visitor once per browser session ("What's up, <first name>?").
 
 const COLOURS = [
   "#1E3245", // ink navy
@@ -20,7 +21,47 @@ const COLOURS = [
 
 type Pose = "idle" | "happy" | "held" | "falling" | "splat" | "asleep" | "waking"
 
-const STORE = "abstractor.blob"
+const COLOUR_NAMES = ["navy", "mint", "oxblood", "teal", "lime", "sky", "yolk", "plum"]
+
+// What ABs says as you keep tapping, in order, then it falls back to the pool.
+const TAP_LINES = [
+  "Oh! Hi.",
+  "Come on, don't try to press me.",
+  "Okay, that tickles.",
+  "Stop poking me!",
+  "I'm not a button. ...Okay, a little bit a button.",
+  "New colour, who dis?",
+  "You really like this, huh?",
+  "Fine. You win.",
+]
+const TAP_POOL = [
+  "Again? Bold.",
+  "Easy, easy!",
+  "Do I look like a doorbell?",
+  "Careful, I bruise like paint.",
+  "Press me one more time. I dare you.",
+  "Okay okay, I'm awake!",
+]
+// Unprompted nudges when nobody has touched it for a bit.
+const NUDGES = [
+  "Psst. Click me.",
+  "Don't press me. ...Go on, press me.",
+  "Bored. Poke me?",
+  "I change colour, you know.",
+]
+const NUDGE_AFTER_MS = 14000
+const GREETED = "abstractor.abs.greeted"
+const MET = "abstractor.abs.met" // set once ABs has introduced itself on this device
+
+/** ABs introducing itself, the first time someone ever shows up. Each line gets a few seconds. */
+const introLines = (name: string | null) => [
+  name ? `Hi ${name}! I'm ABs.` : "Hi! I'm ABs.",
+  "I live down here and keep an eye on the gallery.",
+  "Tap me and I change colour. Drag me and I fly. Hold me and I get a new shape.",
+  "Now go wander. I'll be right here.",
+]
+
+const STORE = "abstractor.blob" // old name, kept so saved colour and shape carry over
 const GRAVITY = 0.7
 const SIZE_DESKTOP = 76
 const SIZE_PHONE = 58
@@ -218,7 +259,7 @@ function BlobArt({ colour, pose, blink, id, shape }: { colour: string; pose: Pos
  * (`perchAt` of the way along it); pull it off and it drops to the ground, put it back and it stands on it.
  * Without a perch it always starts in the same spot on the ground.
  */
-export function Mascot({
+export function ABs({
   ground = "footer",
   perch,
   perchAt = 0.75,
@@ -229,9 +270,34 @@ export function Mascot({
   const [pose, setPose] = React.useState<Pose>("idle")
   const [blink, setBlink] = React.useState(false)
   // Shape: grown from the signed-in user's handle, unless they've squeezed it into a new one.
-  const { viewer } = useSession()
+  const { viewer, isLoading } = useSession()
   const [shapeSeed, setShapeSeed] = React.useState<number | null>(stored.shape)
   const seed = shapeSeed ?? hashString(viewer?.handle ?? "abstractor")
+  const firstName = viewer ? (viewer.name || viewer.handle).trim().split(/\s+/)[0] : null
+
+  // The speech bubble. Its text is kept while it fades out.
+  const [bubble, setBubble] = React.useState({ text: "", show: false })
+  const bubbleRef = React.useRef<HTMLDivElement>(null)
+  const bubbleTimer = React.useRef(0)
+  const nudgeTimer = React.useRef(0)
+  const taps = React.useRef({ n: 0, last: 0 })
+  const speak = React.useCallback((text: string, ms = 3400) => {
+    window.clearTimeout(bubbleTimer.current)
+    setBubble({ text, show: true })
+    bubbleTimer.current = window.setTimeout(() => setBubble((b) => ({ ...b, show: false })), ms)
+  }, [])
+  /** A run of lines, one after another. Anything else ABs says (a tap, say) cuts it short. */
+  const speakAll = React.useCallback(
+    (lines: string[]) => {
+      const ms = (l: string) => Math.max(2600, 1400 + l.length * 55)
+      const run = (i: number) => {
+        speak(lines[i], ms(lines[i]))
+        if (i < lines.length - 1) bubbleTimer.current = window.setTimeout(() => run(i + 1), ms(lines[i]) + 250)
+      }
+      run(0)
+    },
+    [speak]
+  )
   const shape = React.useMemo(() => blobPath(seed), [seed])
   const shapeRef = React.useRef<number | null>(stored.shape)
 
@@ -321,7 +387,19 @@ export function Mascot({
     const k = Math.max(0.25, 1 - lift / 400)
     shadow.style.transform = `translate3d(${s.x - w * 0.35}px, ${f - 6}px, 0) scale(${k * (1 - s.squash * 0.6)}, ${k})`
     shadow.style.opacity = String(0.22 * k)
+    // The speech bubble rides above its head, kept on screen, with its tail pointing at it.
+    const bub = bubbleRef.current
+    if (bub) {
+      const cx = Math.min(window.innerWidth - 116, Math.max(116, s.x))
+      bub.style.transform = `translate3d(${cx}px, ${Math.max(56, s.y - w + 2)}px, 0)`
+      bub.style.setProperty("--tail", `${s.x - cx}px`)
+    }
   }, [floorAt])
+
+  // Place the bubble as soon as it appears or its words change (ABs may be resting).
+  React.useLayoutEffect(() => {
+    paint()
+  }, [bubble, paint])
 
   const splash = React.useCallback((count: number, power: number) => {
     const layer = splashRef.current
@@ -403,6 +481,7 @@ export function Mascot({
             s.tilt = 0
             setPoseSafe("splat")
             splash(14, 30 + impact * 2)
+            speak("Ow. Worth it.", 2600)
           } else if (impact > 3.5) {
             s.vy = -impact * 0.38
             s.squash = -Math.min(0.4, impact * 0.03)
@@ -476,7 +555,7 @@ export function Mascot({
       }
       s.raf = requestAnimationFrame((t) => stepRef.current(t))
     },
-    [floorAt, ledge, paint, save, setPoseSafe, splash]
+    [floorAt, ledge, paint, save, setPoseSafe, speak, splash]
   )
 
   React.useEffect(() => {
@@ -571,11 +650,22 @@ export function Mascot({
       else dozeTimer.current = window.setTimeout(check, 4000) // busy: try again shortly
     }
     dozeTimer.current = window.setTimeout(check, DOZE_AFTER_MS + Math.random() * 15000)
-  }, [setPoseSafe])
+    // Left alone for a bit (before it dozes), it tries to get a click.
+    window.clearTimeout(nudgeTimer.current)
+    nudgeTimer.current = window.setTimeout(() => {
+      if (poseRef.current === "idle" && sim.current.mode === "idle" && !document.hidden) {
+        speak(NUDGES[Math.floor(Math.random() * NUDGES.length)], 3600)
+      }
+    }, NUDGE_AFTER_MS + Math.random() * 6000)
+  }, [setPoseSafe, speak])
   React.useEffect(() => {
     if (Math.random() < 0.4) setPoseSafe("asleep")
     else poke()
-    return () => window.clearTimeout(dozeTimer.current)
+    return () => {
+      window.clearTimeout(dozeTimer.current)
+      window.clearTimeout(nudgeTimer.current)
+      window.clearTimeout(bubbleTimer.current)
+    }
   }, [poke, setPoseSafe])
 
   /** Startled awake: eyes pop open and it gives a little jump. */
@@ -591,8 +681,40 @@ export function Mascot({
       if (poseRef.current === "waking") setPoseSafe("idle")
     }, 900)
     poke()
+    speak("Mmh? Oh. Hi.", 2400)
     return true
-  }, [poke, setPoseSafe, wake])
+  }, [poke, setPoseSafe, speak, wake])
+
+  // The hello: once per browser session, and again if they sign in during it, by first name.
+  React.useEffect(() => {
+    if (isLoading) return
+    const key = firstName ?? "guest"
+    const t = window.setTimeout(() => {
+      let seen: string | null = null
+      try {
+        seen = sessionStorage.getItem(GREETED)
+      } catch {
+        /* private mode: greet every load */
+      }
+      if (seen === key) return
+      try {
+        sessionStorage.setItem(GREETED, key)
+      } catch {
+        /* nothing to remember with */
+      }
+      wakeUp()
+      let met = true
+      try {
+        met = localStorage.getItem(MET) !== null
+        localStorage.setItem(MET, "1")
+      } catch {
+        /* can't remember: just say the short hello */
+      }
+      if (met) speak(firstName ? `What's up, ${firstName}?` : "Hey, I'm ABs. Go on, click me.", 5200)
+      else speakAll(introLines(firstName))
+    }, 1400)
+    return () => window.clearTimeout(t)
+  }, [isLoading, firstName, wakeUp, speak, speakAll])
 
   const reshape = React.useCallback(() => {
     const s = sim.current
@@ -606,10 +728,11 @@ export function Mascot({
     s.squash = -0.35 // squeezed, then springs back in its new shape
     s.squashV = 0
     splash(10, 40)
+    speak("Whoa, new look!", 2600)
     navigator.vibrate?.(15)
     save()
     wake()
-  }, [save, setPoseSafe, splash, wake])
+  }, [save, setPoseSafe, speak, splash, wake])
 
   const tap = React.useCallback(() => {
     const s = sim.current
@@ -628,9 +751,21 @@ export function Mascot({
     s.squash = -0.18
     s.squashV = 0.05
     splash(7, 34)
+    // A run of taps gets a run of lines; a quiet spell starts the sequence over.
+    const now = performance.now()
+    const t = taps.current
+    t.n = now - t.last > 8000 ? 0 : t.n + 1
+    t.last = now
+    const line =
+      t.n < TAP_LINES.length
+        ? TAP_LINES[t.n]
+        : Math.random() < 0.35
+          ? `Feeling ${COLOUR_NAMES[next]}.`
+          : TAP_POOL[Math.floor(Math.random() * TAP_POOL.length)]
+    speak(line, 2800)
     save()
     wake()
-  }, [poke, save, setPoseSafe, splash, wake, wakeUp])
+  }, [poke, save, setPoseSafe, speak, splash, wake, wakeUp])
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return
@@ -667,6 +802,7 @@ export function Mascot({
       s.perchT = null
       s.vx = s.vy = 0
       setPoseSafe("held")
+      speak("Put me down!", 2400)
       wake()
     }
     const prevX = s.x
@@ -695,6 +831,7 @@ export function Mascot({
       s.vy = Math.max(-28, Math.min(28, ((b.y - a.y) / ms) * 16.67))
       s.mode = "falling"
       setPoseSafe(s.vy > 2 ? "falling" : "held")
+      if (Math.hypot(s.vx, s.vy) > 12) speak("Wheeeee!", 2000)
       wake()
     } else {
       tap()
@@ -721,8 +858,25 @@ export function Mascot({
         .blob-snooze { animation: blob-snooze 3.6s ease-in-out infinite; transform-origin: 50% 100%; }
         @keyframes blob-z { 0% { transform: translate(0,0); opacity: 0 } 20% { opacity: .9 } 100% { transform: translate(14px,-26px); opacity: 0 } }
         .blob-z { animation: blob-z 2.7s ease-out infinite; opacity: 0 }
-        @media (prefers-reduced-motion: reduce) { .blob-dangle, .blob-breathe, .blob-snooze { animation: none } .blob-z { opacity: .7 } }
+        .abs-say { transform: translate(-50%,-100%); transition: opacity 180ms ease, transform 220ms cubic-bezier(.3,1.5,.5,1); }
+        .abs-say[data-show="false"] { opacity: 0; transform: translate(-50%,-100%) translateY(6px) scale(.92); }
+        @media (prefers-reduced-motion: reduce) { .blob-dangle, .blob-breathe, .blob-snooze { animation: none } .blob-z { opacity: .7 } .abs-say { transition: opacity 180ms ease } }
       `}</style>
+      {/* What ABs is saying. Positioned from paint(); announced politely to screen readers. */}
+      <div ref={bubbleRef} role="status" aria-live="polite" className="pointer-events-none fixed top-0 left-0 z-40" style={{ width: 0, height: 0 }}>
+        <div
+          data-show={bubble.show}
+          className="abs-say absolute w-max max-w-[220px] rounded-2xl border border-border bg-popover px-3 py-1.5 text-center text-sm leading-snug text-popover-foreground shadow-lg"
+          style={{ left: 0, top: 0 }}
+        >
+          {bubble.show ? bubble.text : ""}
+          <span
+            aria-hidden
+            className="absolute -bottom-[5px] size-2.5 -translate-x-1/2 rotate-45 border-r border-b border-border bg-popover"
+            style={{ left: "calc(50% + var(--tail, 0px))" }}
+          />
+        </div>
+      </div>
       <div
         ref={shadowRef}
         aria-hidden
@@ -733,7 +887,7 @@ export function Mascot({
       <button
         ref={rootRef}
         type="button"
-        aria-label="Blob, the paint mascot. Tap to change its colour, drag to pick it up, press and hold for a new shape."
+        aria-label="ABs, the paint-drop. Tap to change its colour, drag to pick it up, press and hold for a new shape."
         title="Tap: colour · Drag: pick up · Hold: new shape"
         className="fixed top-0 left-0 z-40 cursor-grab touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
         style={{ width: SIZE_DESKTOP, height: SIZE_DESKTOP, WebkitTapHighlightColor: "transparent" }}
