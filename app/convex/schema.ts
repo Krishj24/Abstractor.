@@ -60,8 +60,11 @@ export default defineSchema({
     moods: v.optional(moods),
     /** Where they first came from (a share link's ?ref=, or the referring site), set at sign-up. */
     ref: v.optional(v.string()),
+    /** One of the first creators, hand-picked by the owner. Shown as a badge; capped (admin.ts). */
+    founding: v.optional(v.boolean()),
   })
     .index("by_tokenIdentifier", ["tokenIdentifier"])
+    .index("by_founding", ["founding"])
     .index("by_handle", ["handle"])
     .index("by_email", ["email"])
     .index("by_status", ["status"])

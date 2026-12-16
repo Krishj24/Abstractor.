@@ -6,6 +6,7 @@ import {
   mutation,
   query,
   type MutationCtx,
+  type QueryCtx,
 } from "./_generated/server"
 import { checkUpload, THUMB_MAX_BYTES } from "./artifacts"
 import { latestRuns } from "./boards"
@@ -593,6 +594,7 @@ const personRow = v.object({
   status: profileStatus,
   joinedAt: v.number(),
   artifactCount: v.number(),
+  founding: v.boolean(),
 })
 
 /** Owner: everyone, newest first, or searched by name. Paged. */
@@ -632,10 +634,51 @@ export const people = query({
           status: p.status,
           joinedAt: p._creationTime,
           artifactCount: counts[0] + counts[1],
+          founding: p.founding === true,
         }
       })
     )
     return { ...result, page }
+  },
+})
+
+// ── founding creators ──────────────────────────────────────────────────────
+
+/** How many Founding Creator badges exist. The invite DMs promise "the first 50". */
+export const FOUNDING_LIMIT = 50
+
+const foundingProfiles = (ctx: QueryCtx) =>
+  ctx.db
+    .query("profiles")
+    .withIndex("by_founding", (q) => q.eq("founding", true))
+    .take(FOUNDING_LIMIT + 1)
+
+/** Owner: how many Founding Creator badges are given out, and the cap. */
+export const foundingCount = query({
+  args: {},
+  returns: v.object({ count: v.number(), limit: v.number() }),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    return { count: (await foundingProfiles(ctx)).length, limit: FOUNDING_LIMIT }
+  },
+})
+
+/** Owner: give or take away someone's Founding Creator badge. Capped at FOUNDING_LIMIT. */
+export const setFounding = mutation({
+  args: { profileId: v.id("profiles"), founding: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { profileId, founding }) => {
+    await requireOwner(ctx)
+    const p = await ctx.db.get(profileId)
+    if (!p) fail("NOT_FOUND", "That person doesn't exist.")
+    if (founding === (p.founding === true)) return null
+    if (founding) {
+      if (p.status === "banned") fail("INVALID", "Unban them first.")
+      if ((await foundingProfiles(ctx)).length >= FOUNDING_LIMIT)
+        fail("INVALID", `All ${FOUNDING_LIMIT} Founding Creator badges are taken.`)
+    }
+    await ctx.db.patch(p._id, { founding: founding ? true : undefined })
+    return null
   },
 })
 
