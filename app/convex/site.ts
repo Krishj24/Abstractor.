@@ -1,6 +1,7 @@
 import { v } from "convex/values"
 import { mutation, query, type QueryCtx } from "./_generated/server"
-import { fail, requireOwner } from "./lib/auth"
+import { fail, getActiveMember, requireOwner } from "./lib/auth"
+import { isDeviceId, utcDay } from "./lib/visitor"
 import { BRAND_THEME, validColours } from "./lib/colours"
 import { moodState, siteTheme } from "./lib/validators"
 
@@ -24,6 +25,31 @@ export const theme = query({
       .first()
     if (!owner || owner.status !== "active") return null
     return owner.moods?.active ?? null
+  },
+})
+
+/**
+ * Public: note that this browser opened the site today. Called once a day per browser (and once
+ * more when they sign in), so a member and a passer-by both count, once each. Quietly ignores
+ * anything that isn't a plausible browser id.
+ */
+export const hit = mutation({
+  args: { deviceId: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { deviceId }) => {
+    if (!isDeviceId(deviceId)) return null
+    const day = utcDay(Date.now())
+    const member = await getActiveMember(ctx)
+    const row = await ctx.db
+      .query("siteVisits")
+      .withIndex("by_deviceId_and_day", (q) => q.eq("deviceId", deviceId).eq("day", day))
+      .first()
+    if (!row) {
+      await ctx.db.insert("siteVisits", { deviceId, day, profileId: member?._id })
+    } else if (member && row.profileId !== member._id) {
+      await ctx.db.patch(row._id, { profileId: member._id })
+    }
+    return null
   },
 })
 

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { GuideProvider } from "@/components/AppGuide"
 import { MoodSync } from "@/components/MoodSync"
 import { SiteThemeSync } from "@/components/SiteThemeSync"
+import { VisitPing } from "@/components/VisitPing"
 import { SessionProvider } from "@/components/session"
 import { ChatKeysProvider } from "@/components/chat-keys"
 import { useTheme } from "@/components/theme-provider"
@@ -93,6 +94,7 @@ export function App() {
           <SessionProvider>
             <ChatKeysProvider>
               <SiteThemeSync />
+              <VisitPing />
               <MoodSync />
               <GuideProvider>
                 <AnimatedRoutes />

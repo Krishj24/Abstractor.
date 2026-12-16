@@ -25,6 +25,19 @@ export default defineSchema({
     theme: siteTheme,
   }),
 
+  /**
+   * Who opened the site, one row per browser per day (signed in or not). Only the owner reads it
+   * (admin.traffic). `deviceId` is a random id the browser made up, never anything personal.
+   */
+  siteVisits: defineTable({
+    deviceId: v.string(),
+    day: v.string(),
+    /** Set once that browser was signed in that day, so a member on two devices is one person. */
+    profileId: v.optional(v.id("profiles")),
+  })
+    .index("by_deviceId_and_day", ["deviceId", "day"])
+    .index("by_day", ["day"]),
+
   /** A person. Created on first sign-in from the WorkOS identity. */
   profiles: defineTable({
     tokenIdentifier: v.string(), // ctx.auth identity.tokenIdentifier

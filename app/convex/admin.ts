@@ -717,6 +717,74 @@ const DAY_MS = 86_400_000
 
 const utcDayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
+/**
+ * Owner: how many people opened the site, per day for the last 7 days, split into members
+ * (signed in that day) and signed-out visitors. A browser counts once a day; a member on two
+ * browsers counts once. The week and month totals are distinct across the days.
+ */
+export const traffic = query({
+  args: {},
+  returns: v.object({
+    days: v.array(
+      v.object({ day: v.string(), visitors: v.number(), members: v.number(), guests: v.number() })
+    ),
+    today: v.object({ visitors: v.number(), members: v.number(), guests: v.number() }),
+    last7: v.object({ visitors: v.number(), members: v.number(), guests: v.number() }),
+    last30: v.object({ visitors: v.number(), members: v.number(), guests: v.number() }),
+    capped: v.boolean(),
+  }),
+  handler: async (ctx) => {
+    await requireOwner(ctx)
+    const now = Date.now()
+    let capped = false
+    // A person is their profile when they were signed in, else the browser.
+    const seen = (days: number) => {
+      const all = new Set<string>()
+      const members = new Set<string>()
+      return { all, members, days }
+    }
+    const windows = { today: seen(1), last7: seen(7), last30: seen(30) }
+    const days: { day: string; visitors: number; members: number; guests: number }[] = []
+
+    for (let i = 29; i >= 0; i--) {
+      const day = utcDayOf(now - i * DAY_MS)
+      const rows = await ctx.db
+        .query("siteVisits")
+        .withIndex("by_day", (q) => q.eq("day", day))
+        .take(STATS_CAP + 1)
+      if (rows.length > STATS_CAP) capped = true
+      const todays = seen(1)
+      for (const r of rows.slice(0, STATS_CAP)) {
+        const key = r.profileId ?? `d:${r.deviceId}`
+        for (const w of [todays, ...Object.values(windows)]) {
+          if (i >= w.days) continue
+          w.all.add(key)
+          if (r.profileId) w.members.add(key)
+        }
+      }
+      if (i < ACTIVITY_DAYS)
+        days.push({
+          day,
+          visitors: todays.all.size,
+          members: todays.members.size,
+          guests: todays.all.size - todays.members.size,
+        })
+    }
+    const out = (w: ReturnType<typeof seen>) => ({
+      visitors: w.all.size,
+      members: w.members.size,
+      guests: w.all.size - w.members.size,
+    })
+    return {
+      days,
+      today: out(windows.today),
+      last7: out(windows.last7),
+      last30: out(windows.last30),
+      capped,
+    }
+  },
+})
+
 /** Owner: headline numbers for the Overview tab. Bounded reads; `capped` says if any were cut short. */
 export const stats = query({
   args: {},
