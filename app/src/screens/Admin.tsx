@@ -23,7 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ArtifactCover } from "@/components/ArtifactCover"
-import { PersonAvatar } from "@/components/gallery-bits"
+import { FoundingBadge, PersonAvatar } from "@/components/gallery-bits"
 import { SiteThemePanel } from "@/components/SiteThemePanel"
 import { useSession } from "@/components/session"
 import { prepareCover, uploadBlob } from "@/lib/cover-image"
@@ -452,10 +452,19 @@ function PeopleTable() {
   )
   const ban = useMutation(api.admin.ban)
   const unban = useMutation(api.admin.unban)
+  const setFounding = useMutation(api.admin.setFounding)
+  const founding = useQuery(api.admin.foundingCount)
 
   return (
     <div className="space-y-4">
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people by name" className="max-w-xs" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people by name" className="max-w-xs" />
+        {founding && (
+          <p className="font-mono text-xs text-muted-foreground">
+            Founding Creators: <span className="font-semibold text-foreground">{founding.count}</span> / {founding.limit}
+          </p>
+        )}
+      </div>
       {status === "LoadingFirstPage" ? (
         <Loading />
       ) : results.length === 0 ? (
@@ -497,8 +506,24 @@ function PeopleTable() {
                   ) : (
                     <Badge variant="outline">Member</Badge>
                   )}
+                  {p.founding && <FoundingBadge className="ml-1.5" />}
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className="space-x-1 text-right">
+                  {p.status === "active" && (p.founding || (founding && founding.count < founding.limit)) && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="rounded-full"
+                      onClick={async () => {
+                        const ok = await run(() =>
+                          setFounding({ profileId: p._id, founding: !p.founding }).then(() => true)
+                        )
+                        if (ok) toast(p.founding ? `Took ${p.name}'s Founding Creator badge` : `${p.name} is a Founding Creator`)
+                      }}
+                    >
+                      {p.founding ? "Remove founding" : "Make founding"}
+                    </Button>
+                  )}
                   {p.role !== "owner" && p._id !== viewer?._id && (
                     <Button
                       variant={p.status === "banned" ? "outline" : "ghost"}

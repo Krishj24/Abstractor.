@@ -192,6 +192,7 @@ function SubmitForm({ editing }: { editing?: ArtifactCardData }) {
       name: viewer!.name,
       hue: viewer!.hue,
       avatarUrl: viewer!.avatarUrl,
+      founding: viewer!.founding,
     },
   }
 

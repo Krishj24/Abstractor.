@@ -22,6 +22,8 @@ export type ArtifactView = {
   categoryName: string
   creatorName: string
   creatorHandle: string
+  /** One of the hand-picked first creators (shows a small mark after their name). */
+  creatorFounding: boolean
 }
 
 export function toArtifactView(a: ArtifactLike): ArtifactView {
@@ -35,6 +37,7 @@ export function toArtifactView(a: ArtifactLike): ArtifactView {
     categoryName: a.category.name,
     creatorName: a.creator.name,
     creatorHandle: a.creator.handle,
+    creatorFounding: a.creator.founding,
   }
 }
 

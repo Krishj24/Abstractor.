@@ -4,7 +4,7 @@ import { ExternalLinkIcon, PlusIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { ArtifactCard, Masonry, PersonAvatar, SectionHeading } from "@/components/gallery-bits"
+import { ArtifactCard, FoundingBadge, Masonry, PersonAvatar, SectionHeading } from "@/components/gallery-bits"
 import { Skeleton } from "@/components/ui/skeleton"
 import { FollowButton } from "@/components/FollowButton"
 import { ShareButton } from "@/components/ShareButton"
@@ -78,6 +78,7 @@ export default function Profile() {
           <PersonAvatar person={person} className="size-24 text-xl" />
           <div className="space-y-2">
             <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{person.name}</h1>
+            {person.founding && person.status === "active" && <FoundingBadge />}
             <p className="font-mono text-xs text-muted-foreground">
               @{person.handle} · joined {relativeDate(person.joinedAt)}
             </p>

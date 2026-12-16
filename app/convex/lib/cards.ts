@@ -41,6 +41,7 @@ export const artifactCard = v.object({
     name: v.string(),
     hue: v.number(),
     avatarUrl: v.union(v.string(), v.null()),
+    founding: v.boolean(),
   }),
 })
 
@@ -84,6 +85,7 @@ export async function toCard(ctx: QueryCtx, a: Doc<"artifacts">, canOpen?: boole
       name: creator.name,
       hue: creator.hue,
       avatarUrl: creator.avatarUrl ?? null,
+      founding: creator.founding === true,
     },
   }
 }

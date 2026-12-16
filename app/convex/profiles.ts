@@ -29,6 +29,7 @@ const viewerValidator = v.object({
   role,
   status: profileStatus,
   moods: v.union(moods, v.null()),
+  founding: v.boolean(),
 })
 
 function toViewer(p: Doc<"profiles">) {
@@ -45,6 +46,7 @@ function toViewer(p: Doc<"profiles">) {
     role: p.role,
     status: p.status,
     moods: p.moods ?? null,
+    founding: p.founding === true,
   }
 }
 
@@ -73,6 +75,7 @@ export const getByHandle = query({
       role,
       status: profileStatus,
       joinedAt: v.number(),
+      founding: v.boolean(),
     }),
     v.null()
   ),
@@ -93,6 +96,7 @@ export const getByHandle = query({
       role: p.role,
       status: p.status,
       joinedAt: p._creationTime,
+      founding: p.founding === true,
     }
   },
 })

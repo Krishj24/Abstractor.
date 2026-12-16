@@ -1,6 +1,6 @@
 import { archiveTone } from "@/lib/archive-palette"
 import { Link } from "react-router-dom"
-import { ArrowDownIcon, ArrowUpIcon, MinusIcon } from "lucide-react"
+import { ArrowDownIcon, ArrowUpIcon, MinusIcon, SparkleIcon } from "lucide-react"
 import { AnimatedShinyText } from "@/components/ui/animated-shiny-text"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -64,9 +64,38 @@ export function WallLabel({ artifact, className }: { artifact: ArtifactLike; cla
     <div className={cn("space-y-1", className)}>
       <p className="leading-tight font-medium">{a.title}</p>
       <p className="font-mono text-[0.7rem] leading-snug tracking-wide text-muted-foreground uppercase">
-        {a.categoryName} — {a.creatorName} — {relativeDate(a.postedAt)}
+        {a.categoryName} — {a.creatorName}
+        {a.creatorFounding && <FoundingMark />} — {relativeDate(a.postedAt)}
       </p>
     </div>
+  )
+}
+
+const FOUNDING_TITLE = "Founding Creator: one of the first 50 on Abstrctor"
+
+/** The Founding Creator badge, for a profile header. */
+export function FoundingBadge({ className }: { className?: string }) {
+  return (
+    <Badge
+      variant="outline"
+      title={FOUNDING_TITLE}
+      className={cn("gap-1 rounded-full border-primary/40 bg-primary/10 text-primary", className)}
+    >
+      <SparkleIcon className="size-3 fill-current" /> Founding Creator
+    </Badge>
+  )
+}
+
+/** The small inline version, after a creator's name in a wall label. */
+export function FoundingMark() {
+  return (
+    <SparkleIcon
+      role="img"
+      aria-label={FOUNDING_TITLE}
+      className="ml-1 inline size-3 -translate-y-px fill-primary text-primary"
+    >
+      <title>{FOUNDING_TITLE}</title>
+    </SparkleIcon>
   )
 }
 
