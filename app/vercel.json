@@ -27,7 +27,7 @@
       "destination": "https://content-tern-330.convex.site/share/u/:handle"
     },
     { "source": "/sitemap.xml", "destination": "https://content-tern-330.convex.site/sitemap.xml" },
-    { "source": "/api/:path*", "destination": "/404-not-found" },
+    { "source": "/api/:path*", "destination": "/not-found.txt" },
     { "source": "/((?!.*\\.).*)", "destination": "/index.html" }
   ],
   "headers": [
