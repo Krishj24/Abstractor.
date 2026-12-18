@@ -27,9 +27,17 @@
       "destination": "https://content-tern-330.convex.site/share/u/:handle"
     },
     { "source": "/sitemap.xml", "destination": "https://content-tern-330.convex.site/sitemap.xml" },
+    { "source": "/api/:path*", "destination": "/404-not-found" },
     { "source": "/((?!.*\\.).*)", "destination": "/index.html" }
   ],
   "headers": [
+    {
+      "source": "/(admin|settings|messages|folders|submit|callback|login)(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [
