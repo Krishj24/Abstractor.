@@ -324,7 +324,7 @@ export default function Landing() {
       {tunnelOn && (
         <Tunnel
           tiles={tunnelTiles}
-          className="absolute inset-x-0 bottom-[2%] z-0 h-[48%]"
+          className="absolute inset-x-0 bottom-[6%] z-0 h-[50%]"
           onOpen={(t) =>
             t.key.startsWith("ghost-")
               ? requireSignIn("post an artifact", () => navigate("/submit"))
@@ -337,12 +337,16 @@ export default function Landing() {
       <div className={`${tunnelOn ? "hidden " : ""}pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background via-background/80 to-transparent`} />
 
       {/* centre copy */}
-      <div className={`absolute inset-x-0 z-10 mx-auto flex max-w-md flex-col items-center px-6 text-center ${tunnelOn ? "top-[14%] md:top-[11%]" : "top-[calc(0.425*max(100svh,640px)+3.1rem)] md:top-[56%] md:-translate-y-1/2"}`}>
-        <p data-blob-perch className="mb-4 font-mono text-[0.7rem] tracking-[0.2em] md:tracking-[0.3em] text-muted-foreground uppercase">
+      <div className={`absolute inset-x-0 z-10 mx-auto flex flex-col items-center px-6 text-center ${tunnelOn ? "max-w-2xl top-[14%] md:top-[11%]" : "max-w-md top-[calc(0.425*max(100svh,640px)+3.1rem)] md:top-[56%] md:-translate-y-1/2"}`}>
+        <p data-blob-perch className={`${tunnelOn ? "order-1 mb-3" : "mb-4"} font-mono text-[0.7rem] tracking-[0.2em] md:tracking-[0.3em] text-muted-foreground uppercase`}>
           A gallery for things people built
         </p>
-        <Headline light="Wander" bold="in." className="md:text-8xl" />
-        <p className="mt-4 text-sm font-medium tracking-tight text-foreground/70">
+        <Headline
+          light="Wander"
+          bold="in."
+          className={tunnelOn ? "order-2 md:text-7xl md:[&>span]:mr-4 md:[&>span]:inline" : "md:text-8xl"}
+        />
+        <p className={`${tunnelOn ? "order-5 mt-5" : "mt-4"} text-sm font-medium tracking-tight text-foreground/70`}>
           {isLoading ? (
             // Still finding out whether there's a saved login: don't claim they're signed out.
             <>{" "}</>
@@ -362,11 +366,11 @@ export default function Landing() {
             </>
           )}
         </p>
-        <p className="mt-4 text-sm text-balance text-muted-foreground max-md:[@media(max-height:799px)]:hidden md:text-base">
+        <p className={`${tunnelOn ? "order-3 mt-3 max-w-xl" : "mt-4"} text-sm text-balance text-muted-foreground max-md:[@media(max-height:799px)]:hidden md:text-base`}>
           Tools, toys, games and gloriously useless experiments from developers and vibe coders. Try them live. Keep the
           ones that stick.
         </p>
-        <div className="mt-8 flex items-center gap-3">
+        <div className={`${tunnelOn ? "order-4 mt-5" : "mt-8"} flex items-center gap-3`}>
           <Button className="rounded-full px-5" onClick={() => enter("/drift")}>
             Start drifting
           </Button>
