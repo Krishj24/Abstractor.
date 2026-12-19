@@ -1,5 +1,3 @@
-"use node"
-import { deflateSync } from "node:zlib"
 import { internal } from "./_generated/api"
 import { internalAction } from "./_generated/server"
 
@@ -10,18 +8,41 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
   for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
   return c >>> 0
 })
-const crc32 = (buf: Buffer) => {
+const crc32 = (buf: Uint8Array) => {
   let c = 0xffffffff
   for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8)
   return (c ^ 0xffffffff) >>> 0
 }
-const chunk = (type: string, data: Buffer) => {
-  const len = Buffer.alloc(4)
-  len.writeUInt32BE(data.length)
-  const body = Buffer.concat([Buffer.from(type, "ascii"), data])
-  const crc = Buffer.alloc(4)
-  crc.writeUInt32BE(crc32(body))
-  return Buffer.concat([len, body, crc])
+const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
+const concat = (parts: ArrayLike<number>[]) => {
+  const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0))
+  let o = 0
+  for (const p of parts) {
+    out.set(p, o)
+    o += p.length
+  }
+  return out
+}
+const chunk = (type: string, data: Uint8Array) => {
+  const body = concat([Array.from(type, (c) => c.charCodeAt(0)), data])
+  return concat([u32(data.length), body, u32(crc32(body))])
+}
+/** zlib stream made of stored (uncompressed) blocks: big, but needs no compressor. */
+const zlibStored = (raw: Uint8Array) => {
+  const parts: ArrayLike<number>[] = [[0x78, 0x01]]
+  for (let i = 0; i < raw.length; i += 65535) {
+    const block = raw.subarray(i, i + 65535)
+    const last = i + 65535 >= raw.length ? 1 : 0
+    parts.push([last, block.length & 255, block.length >>> 8, ~block.length & 255, (~block.length >>> 8) & 255], block)
+  }
+  let a = 1
+  let b = 0
+  for (const x of raw) {
+    a = (a + x) % 65521
+    b = (b + a) % 65521
+  }
+  parts.push(u32(((b << 16) | a) >>> 0))
+  return concat(parts)
 }
 
 function hsl(h: number, s: number, l: number): [number, number, number] {
@@ -34,7 +55,7 @@ function hsl(h: number, s: number, l: number): [number, number, number] {
 /** A 256px square: a two-hue diagonal blend with a bright disc, so each one reads differently. */
 function png(h1: number, h2: number, seed: number) {
   const size = 256
-  const raw = Buffer.alloc((size * 3 + 1) * size)
+  const raw = new Uint8Array((size * 3 + 1) * size)
   const cx = 70 + ((seed * 53) % 120)
   const cy = 70 + ((seed * 89) % 120)
   const r = 40 + ((seed * 17) % 40)
@@ -58,16 +79,12 @@ function png(h1: number, h2: number, seed: number) {
       raw[o++] = B
     }
   }
-  const ihdr = Buffer.alloc(13)
-  ihdr.writeUInt32BE(size, 0)
-  ihdr.writeUInt32BE(size, 4)
-  ihdr[8] = 8
-  ihdr[9] = 2
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  const ihdr = new Uint8Array([...u32(size), ...u32(size), 8, 2, 0, 0, 0])
+  return concat([
+    [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
     chunk("IHDR", ihdr),
-    chunk("IDAT", deflateSync(raw)),
-    chunk("IEND", Buffer.alloc(0)),
+    chunk("IDAT", zlibStored(raw)),
+    chunk("IEND", new Uint8Array(0)),
   ])
 }
 
@@ -93,7 +110,7 @@ export const run = internalAction({
     for (const [i, [title, pitch, category]] of SAMPLES.entries()) {
       const h1 = (i * 31 + 10) % 360
       const h2 = (h1 + 60 + ((i * 47) % 120)) % 360
-      const storageId = await ctx.storage.store(new Blob([new Uint8Array(png(h1, h2, i + 1))], { type: "image/png" }))
+      const storageId = await ctx.storage.store(new Blob([png(h1, h2, i + 1)], { type: "image/png" }))
       items.push({ title, pitch, category, hues: [h1, h2], storageId })
     }
     return await ctx.runMutation(internal.tunnelSeed.addSamples, { items })
