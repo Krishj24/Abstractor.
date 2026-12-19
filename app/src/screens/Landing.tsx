@@ -10,6 +10,7 @@ import { Headline } from "@/components/gallery-bits"
 import { MoodPicker } from "@/components/MoodPicker"
 import { ABs } from "@/components/ABs"
 import { ThemeToggle } from "@/components/ThemeToggle"
+import { Tunnel, type TunnelTile } from "@/components/Tunnel"
 import { useSession } from "@/components/session"
 import { EASE } from "@/components/transitions"
 import { shuffle } from "@/lib/gallery"
@@ -133,6 +134,8 @@ export default function Landing() {
   const openGuide = useGuide()
   const { requireSignIn, signIn, viewAs, isLoading } = useSession()
   const ringRef = React.useRef<HTMLDivElement>(null)
+  // Preview of the WebGL tunnel in place of the turning ring: open the front page with ?tunnel.
+  const tunnelOn = React.useMemo(() => new URLSearchParams(window.location.search).has("tunnel"), [])
   // How far the arrow is pulled (0..1). The backdrop zooms out and blurs with it.
   const depth = useMotionValue(0)
   const reduceMotion = useReducedMotion()
@@ -178,6 +181,20 @@ export default function Landing() {
   // Loaded, and still nothing posted: hang empty frames on the ring instead of leaving it bare.
   const bare = recent !== undefined && rooms !== undefined && tiles.length === 0
   const frames = bare
+
+  // The tunnel's tiles: the real artifacts, or soft placeholders that lead to posting the first one.
+  const tunnelTiles = React.useMemo<TunnelTile[]>(() => {
+    const seen = new Set<string>()
+    const unique = tiles.filter((t) => (seen.has(t.key) ? false : (seen.add(t.key), true)))
+    if (unique.length > 0)
+      return unique.map((t) => ({ key: t.key, title: t.title, hues: t.cover.hues as [number, number], imageUrl: t.coverUrl }))
+    return Array.from({ length: 8 }, (_, i) => ({
+      key: `ghost-${i}`,
+      title: "Hang the first one here",
+      hues: [(i * 47 + 20) % 360, (i * 47 + 80) % 360] as [number, number],
+      imageUrl: null,
+    }))
+  }, [tiles])
 
   // Each tile sits at its own angle on a ring that is itself turning, so "up" inside a
   // tile points away from the centre. On hover the ring pauses; read its angle then and
@@ -233,7 +250,7 @@ export default function Landing() {
       {/* The ring stops turning only while a tile is under the cursor (or focused). */}
       <div
         ref={ringRef}
-        className="absolute top-[29%] left-1/2 size-[calc(var(--ring-r)*2)] animate-ring [--ring-r:min(30vw,calc(0.135*max(100svh,640px)))] has-[a:focus-visible]:animate-ring-paused has-[a:hover]:animate-ring-paused has-[button:focus-visible]:animate-ring-paused has-[button:hover]:animate-ring-paused md:top-[60%] md:[--ring-r:min(48vw,max(320px,min(440px,calc(0.6*max(100svh,640px)_-_7.5rem))))]"
+        className={`${tunnelOn ? "hidden " : ""}absolute top-[29%] left-1/2 size-[calc(var(--ring-r)*2)] animate-ring [--ring-r:min(30vw,calc(0.135*max(100svh,640px)))] has-[a:focus-visible]:animate-ring-paused has-[a:hover]:animate-ring-paused has-[button:focus-visible]:animate-ring-paused has-[button:hover]:animate-ring-paused md:top-[60%] md:[--ring-r:min(48vw,max(320px,min(440px,calc(0.6*max(100svh,640px)_-_7.5rem))))]`}
         // Phones: a small ring in the empty space above the copy, with every other tile
         // dropped so the rest have room. From md up the radius is capped by width and by
         // height: the centre sits at 60% of the page, so the top tile should clear the
@@ -304,11 +321,23 @@ export default function Landing() {
         })}
       </div>
 
+      {tunnelOn && (
+        <Tunnel
+          tiles={tunnelTiles}
+          className="absolute inset-x-0 bottom-[2%] z-0 h-[48%]"
+          onOpen={(t) =>
+            t.key.startsWith("ghost-")
+              ? requireSignIn("post an artifact", () => navigate("/submit"))
+              : enter(`/a/${t.key}`)
+          }
+        />
+      )}
+
       {/* fade the bottom of the ring into the floor */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background via-background/80 to-transparent" />
+      <div className={`${tunnelOn ? "hidden " : ""}pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background via-background/80 to-transparent`} />
 
       {/* centre copy */}
-      <div className="absolute inset-x-0 top-[calc(0.425*max(100svh,640px)+3.1rem)] z-10 mx-auto flex max-w-md flex-col md:top-[56%] md:-translate-y-1/2 items-center px-6 text-center">
+      <div className={`absolute inset-x-0 z-10 mx-auto flex max-w-md flex-col items-center px-6 text-center ${tunnelOn ? "top-[14%] md:top-[11%]" : "top-[calc(0.425*max(100svh,640px)+3.1rem)] md:top-[56%] md:-translate-y-1/2"}`}>
         <p data-blob-perch className="mb-4 font-mono text-[0.7rem] tracking-[0.2em] md:tracking-[0.3em] text-muted-foreground uppercase">
           A gallery for things people built
         </p>
