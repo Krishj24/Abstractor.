@@ -1,13 +1,13 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
-import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react"
-import { ConvexReactClient } from "convex/react"
-import { ConvexProviderWithAuthKit } from "@convex-dev/workos"
+import { AuthKitProvider } from "@workos-inc/authkit-react"
+import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react"
 
 import "./index.css"
 import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { RETURN_TO_KEY } from "@/components/session"
+import { useConvexAuthKit } from "@/hooks/use-convex-authkit"
 import { installGlobalErrorToasts } from "@/lib/errors"
 // Imported for its side effect: it must hear `beforeinstallprompt` before anything renders.
 import "@/lib/install"
@@ -26,7 +26,10 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 // Before the router strips anything: note where this visitor came from (first touch only).
 captureReferral()
 
-const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string)
+const convex = new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string, {
+  // AuthKit has just refreshed the token when the page loads; don't refresh it again at once.
+  initialAuthTokenReuse: true,
+})
 installGlobalErrorToasts()
 
 createRoot(document.getElementById("root")!).render(
@@ -56,12 +59,12 @@ createRoot(document.getElementById("root")!).render(
         }
       }}
     >
-      <ConvexProviderWithAuthKit client={convex} useAuth={useAuth}>
+      <ConvexProviderWithAuth client={convex} useAuth={useConvexAuthKit}>
         {/* Opens dark for everyone; the lights toggle still remembers a person's own pick. */}
         <ThemeProvider defaultTheme="dark">
           <App />
         </ThemeProvider>
-      </ConvexProviderWithAuthKit>
+      </ConvexProviderWithAuth>
     </AuthKitProvider>
   </StrictMode>
 )
